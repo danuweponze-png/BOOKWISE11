@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% block title %}Your Preferences — BookWise{% endblock %}
+
+{% block content %}
+<section class="page-hero page-hero-compact page-hero-decorated">
+  <div class="container">
+    <div class="eyebrow"><span class="eyebrow-dot"></span>Step 1 · Knowledge Input</div>
+    <h1>Tailor Your Book Preferences</h1>
+    <p class="page-subtitle">
+      Every choice you make activates IF-THEN production rules inside the BookWise inference engine. Pick a one-click demo preset below or craft your own reading profile.
+    </p>
+    <div class="preset-bar" aria-label="Quick taste presets">
+      <span class="preset-label">Quick Presets:</span>
+      <button type="button" class="preset-pill" data-preset="fantasy">✦ Fantasy Epic Fan</button>
+      <button type="button" class="preset-pill" data-preset="scifi">◎ Sci-Fi Mindbender</button>
+      <button type="button" class="preset-pill" data-preset="indian">❋ Indian Classics</button>
+      <button type="button" class="preset-pill" data-preset="thriller">◈ Mystery &amp; Thriller</button>
+      <button type="button" class="preset-pill" data-preset="growth">☼ Growth &amp; Wisdom</button>
+    </div>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container">
+    <form action="{{ url_for('recommend') }}" method="POST" id="preferencesForm" class="prefs-layout">
+      <!-- Left Main Form Steps -->
+      <div class="prefs-main">
+
+        <!-- 1. Favorite Genres -->
+        <div class="pref-panel">
+          <div class="pref-panel-head">
+            <span class="pref-step-badge">1</span>
+            <div>
+              <h2>Favorite Genres</h2>
+              <p>Triggers <code>R02 (+30 pts)</code> for exact matches and <code>R03 (+12 pts)</code> for related adjacent genres.</p>
+            </div>
+          </div>
+          {% set genre_icons = {
+            'Fiction': '📖',
+            'Fantasy': '✦',
+            'Romance': '❦',
+            'Mystery': '◈',
+            'Thriller': '⚡',
+            'Science Fiction': '◎',
+            'Horror': '☾',
+            'Biography': '❖',
+            'History': '⛫',
+            'Self-Help': '☼',
+            'Adventure': '▲'
+          } %}
+          <div class="chip-grid" id="genreChips">
+            {% for genre in meta.genres %}
+            <label class="select-chip select-chip-genre">
+              <input type="checkbox" name="genres" value="{{ genre }}" {% if genre in prefs.genres %}checked{% endif %} />
+              <span class="chip-face">
+                <span class="chip-glyph" aria-hidden="true">{{ genre_icons.get(genre, '•') }}</span>
+                <strong>{{ genre }}</strong>
+                <small>{{ meta.genre_counts[genre] }}</small>
+              </span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- 2. Preferred Authors -->
+        <div class="pref-panel">
+          <div class="pref-panel-head">
+            <span class="pref-step-badge">2</span>
+            <div>
+              <h2>Preferred Authors <span class="optional-tag">Optional</span></h2>
+              <p>Triggers <code>R04 (+25 pts)</code> and unlocks synergy rule <code>R09 (+15 pts)</code> when paired with genre &amp; rating.</p>
+            </div>
+          </div>
+          <div class="selected-pills-tray" id="selectedAuthorsTray" hidden></div>
+          <div class="inline-search-wrap">
+            <input type="search" id="authorSearch" class="text-input" placeholder="Search authors (e.g., Tolkien, Agatha Christie, Kalam, Premchand)…" aria-label="Search authors" />
+            <span class="search-meta" id="authorCountLabel">{{ meta.authors|length }} authors</span>
+          </div>
+          <div class="scroll-check-grid" id="authorList">
+            {% for author in meta.authors %}
+            <label class="check-tile" data-search="{{ author|lower }}">
+              <input type="checkbox" name="authors" value="{{ author }}" {% if author in prefs.authors %}checked{% endif %} />
+              <span>{{ author }}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- 3. Preferred Language & 4. Minimum Rating -->
+        <div class="pref-two-col">
+          <div class="pref-panel">
+            <div class="pref-panel-head">
+              <span class="pref-step-badge">3</span>
+              <div>
+                <h2>Preferred Language</h2>
+                <p>Triggers <code>R05 (+20 pts)</code>.</p>
+              </div>
+            </div>
+            <div class="radio-chip-grid">
+              {% set lang_options = [('Any', 'Any Language'), ('English', 'English'), ('Hindi', 'Hindi'), ('Kannada', 'Kannada'), ('Other', 'Other World')] %}
+              {% for val, label in lang_options %}
+              <label class="radio-chip">
+                <input type="radio" name="language" value="{{ val }}" {% if prefs.language == val %}checked{% endif %} />
+                <span>{{ label }}</span>
+              </label>
+              {% endfor %}
+            </div>
+            <label class="toggle-row">
+              <input type="checkbox" id="strictLangToggle" {% if prefs.strict_language %}checked{% endif %} />
+              <input type="hidden" name="strict_language" id="strictLangHidden" value="{{ 'true' if prefs.strict_language else 'false' }}" />
+              <span>Strictly exclude other languages (<code>R05b</code>)</span>
+            </label>
+          </div>
+
+          <div class="pref-panel">
+            <div class="pref-panel-head">
+              <span class="pref-step-badge">4</span>
+              <div>
+                <h2>Minimum Rating</h2>
+                <p>Triggers <code>R06 (+15 pts / filter)</code>.</p>
+              </div>
+            </div>
+            <div class="rating-card-grid">
+              {% for val, label, sub in [('0', 'Any', 'All ratings'), ('3.0', '3.0+', 'Solid reads'), ('3.5', '3.5+', 'Well liked'), ('4.0', '4.0+', 'Highly rated'), ('4.5', '4.5+', 'Acclaimed')] %}
+              <label class="rating-chip">
+                <input type="radio" name="min_rating" value="{{ val }}" {% if (prefs.min_rating|string == val) or (val == '0' and prefs.min_rating == 0) %}checked{% endif %} />
+                <span class="rating-chip-face">
+                  <strong>{{ label }}{% if val != '0' %} ★{% endif %}</strong>
+                  <small>{{ sub }}</small>
+                </span>
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. Reading Interests -->
+        <div class="pref-panel">
+          <div class="pref-panel-head">
+            <span class="pref-step-badge">5</span>
+            <div>
+              <h2>Reading Interests &amp; Themes <span class="optional-tag">Optional</span></h2>
+              <p>Matches book descriptions and tags via <code>R08 (+8 pts each, max +24)</code>.</p>
+            </div>
+          </div>
+          <div class="chip-grid chip-grid-wrap">
+            {% for interest in meta.interests %}
+            <label class="select-chip select-chip-soft">
+              <input type="checkbox" name="interests" value="{{ interest }}" {% if interest in prefs.interests %}checked{% endif %} />
+              <span class="chip-face">{{ interest }}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- 6. Previously Read Books -->
+        <div class="pref-panel">
+          <div class="pref-panel-head">
+            <span class="pref-step-badge">6</span>
+            <div>
+              <h2>Previously Read Books <span class="optional-tag">Optional</span></h2>
+              <p>Excluded from results by <code>R01</code> and used constructively by <code>R13</code> to suggest similar authors &amp; genres.</p>
+            </div>
+          </div>
+          <div class="selected-pills-tray" id="selectedBooksTray" hidden></div>
+          <div class="inline-search-wrap">
+            <input type="search" id="readBookSearch" class="text-input" placeholder="Search titles you've already read…" aria-label="Search previously read books" />
+            <span class="search-meta" id="readBookCountLabel">{{ all_books|length }} books</span>
+          </div>
+          <div class="scroll-check-grid scroll-books" id="readBookList">
+            {% for book in all_books %}
+            <label class="check-tile check-tile-book" data-search="{{ (book.title ~ ' ' ~ book.author ~ ' ' ~ book.genre)|lower }}">
+              <input type="checkbox" name="read_books" value="{{ book.id }}" {% if book.id in prefs.read_books %}checked{% endif %} />
+              <span class="check-book-info">
+                <strong>{{ book.title }}</strong>
+                <small>{{ book.author }} · {{ book.genre }}</small>
+              </span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Sticky Summary Sidebar -->
+      <aside class="prefs-sidebar">
+        <div class="summary-card summary-card-dark">
+          <div class="summary-glow" aria-hidden="true"></div>
+          <div class="summary-eyebrow">Live Expert System</div>
+          <h3>Inference Summary</h3>
+          <p class="summary-note">Your selections feed directly into BookWise's forward-chaining engine.</p>
+
+          <div class="summary-meter-wrap">
+            <div class="summary-meter-head">
+              <span>Profile Completeness</span>
+              <strong id="profileStrengthPct">0%</strong>
+            </div>
+            <div class="summary-meter"><span id="profileStrengthBar" style="width: 0%"></span></div>
+          </div>
+
+          <div class="summary-rows">
+            <div class="summary-row">
+              <span>Genres</span>
+              <strong id="sumGenres">Any</strong>
+            </div>
+            <div class="summary-row">
+              <span>Authors</span>
+              <strong id="sumAuthors">Any</strong>
+            </div>
+            <div class="summary-row">
+              <span>Language</span>
+              <strong id="sumLang">Any</strong>
+            </div>
+            <div class="summary-row">
+              <span>Min. Rating</span>
+              <strong id="sumRating">Any</strong>
+            </div>
+            <div class="summary-row">
+              <span>Interests</span>
+              <strong id="sumInterests">Any</strong>
+            </div>
+            <div class="summary-row">
+              <span>Already Read</span>
+              <strong id="sumRead">None</strong>
+            </div>
+          </div>
+
+          <div class="summary-active-rules">
+            <span class="summary-mini-title">Rules Armed to Fire</span>
+            <div class="mini-rule-pills" id="activeRulePreview"></div>
+          </div>
+
+          <button type="submit" class="btn btn-terracotta btn-block btn-lg">
+            Get My Recommendations →
+          </button>
+          <a href="{{ url_for('reset_preferences', next='preferences') }}" class="btn btn-dark-outline btn-block btn-sm reset-btn" id="resetPrefsBtn">
+            Reset Preferences
+          </a>
+        </div>
+      </aside>
+    </form>
+  </div>
+</section>
+{% endblock %}

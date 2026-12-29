@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+{% block title %}Your Recommendations — BookWise{% endblock %}
+
+{% block content %}
+<section class="page-hero page-hero-compact">
+  <div class="container results-hero-row">
+    <div>
+      <div class="eyebrow"><span class="eyebrow-dot"></span>Expert System Output</div>
+      <h1>Your Recommended Books</h1>
+      <p class="page-subtitle">
+        Evaluated across <strong>{{ stats.total_scanned }}</strong> books using <strong>{{ stats.distinct_rules_fired }}</strong> active IF-THEN production rules ({{ stats.total_rule_firings }} total rule firings).
+      </p>
+    </div>
+    <div class="results-hero-actions">
+      <a href="{{ url_for('preferences') }}" class="btn btn-primary">Refine Preferences</a>
+      <a href="{{ url_for('reset_preferences', next='recommendations') }}" class="btn btn-outline">Reset All</a>
+    </div>
+  </div>
+</section>
+
+<!-- Engine Telemetry Bar -->
+<section class="section section-tight">
+  <div class="container">
+    <div class="metrics-strip">
+      <div class="metric-card">
+        <span class="metric-label">Matched Books</span>
+        <strong class="metric-val">{{ stats.total_accepted }}</strong>
+        <span class="metric-sub">of {{ stats.total_scanned }} cataloged</span>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Rule Firings</span>
+        <strong class="metric-val">{{ stats.total_rule_firings }}</strong>
+        <span class="metric-sub">{{ stats.distinct_rules_fired }}/{{ stats.total_rules_in_kb }} rules triggered</span>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Excluded by Rules</span>
+        <strong class="metric-val">{{ stats.total_excluded }}</strong>
+        <span class="metric-sub">
+          {% if stats.read_books_excluded > 0 %}
+            {{ stats.read_books_excluded }} already read
+          {% else %}
+            rating / language gates
+          {% endif %}
+        </span>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Top Score Ceiling</span>
+        <strong class="metric-val">{{ max_possible_score }}</strong>
+        <span class="metric-sub">pts for your profile</span>
+      </div>
+    </div>
+
+    <!-- Active Preference Chips -->
+    {% if prefs.genres or prefs.authors or prefs.interests or (prefs.language and prefs.language != 'Any') or prefs.min_rating > 0 or read_book_titles %}
+    <div class="active-profile-bar">
+      <span class="profile-bar-label">Active Rules Input:</span>
+      <div class="profile-chips">
+        {% for g in prefs.genres %}
+          <span class="profile-chip chip-genre">Genre: {{ g }}</span>
+        {% endfor %}
+        {% for a in prefs.authors %}
+          <span class="profile-chip chip-author">Author: {{ a }}</span>
+        {% endfor %}
+        {% if prefs.language and prefs.language != 'Any' %}
+          <span class="profile-chip chip-lang">Language: {{ prefs.language }}{% if prefs.strict_language %} (strict){% endif %}</span>
+        {% endif %}
+        {% if prefs.min_rating > 0 %}
+          <span class="profile-chip chip-rating">Rating ≥ {{ "%.1f"|format(prefs.min_rating) }}★</span>
+        {% endif %}
+        {% for i in prefs.interests %}
+          <span class="profile-chip chip-interest">{{ i }}</span>
+        {% endfor %}
+        {% for rb in read_book_titles %}
+          <span class="profile-chip chip-read" title="Excluded by Rule R01">Excluded: {{ rb.title }}</span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Active Rule Stats Drawer / Chips -->
+    {% if stats.active_rule_stats %}
+    <details class="rule-telemetry-box">
+      <summary>
+        <span><strong>Inference Engine Trace:</strong> {{ stats.active_rule_stats|length }} rules fired across catalog</span>
+        <span class="summary-caret">View breakdown ▾</span>
+      </summary>
+      <div class="telemetry-grid">
+        {% for r in stats.active_rule_stats %}
+        <div class="telemetry-item">
+          <div class="telemetry-head">
+            <span class="rule-id-badge">{{ r.rule_id }}</span>
+            <strong>{{ r.count }}×</strong>
+          </div>
+          <span class="telemetry-name">{{ r.name }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% if stats.exclusion_breakdown %}
+      <div class="exclusion-note">
+        <strong>Gate Exclusions:</strong>
+        {% for reason, cnt in stats.exclusion_breakdown.items() %}
+          <span>{{ reason }}: {{ cnt }}</span>{% if not loop.last %} · {% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
+    </details>
+    {% endif %}
+
+    <!-- Interactive Filter / Search / Sort Toolbar -->
+    <div class="toolbar-card" id="resultsToolbar">
+      <div class="toolbar-search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="search" id="resultSearch" class="toolbar-input" value="{{ search_query }}" placeholder="Search by title, author, genre, or keyword…" aria-label="Search recommendations" />
+      </div>
+
+      <div class="toolbar-controls">
+        <label class="select-wrap">
+          <span class="sr-only">Filter by genre</span>
+          <select id="genreFilter" class="toolbar-select">
+            <option value="All">All Genres</option>
+            {% for g in all_genres %}
+              <option value="{{ g }}" {% if genre_filter == g %}selected{% endif %}>{{ g }}</option>
+            {% endfor %}
+          </select>
+        </label>
+
+        <label class="select-wrap">
+          <span class="sr-only">Filter by minimum rating</span>
+          <select id="ratingFilter" class="toolbar-select">
+            <option value="0" {% if min_rating_filter == 0 %}selected{% endif %}>Any Rating</option>
+            <option value="3.5" {% if min_rating_filter == 3.5 %}selected{% endif %}>3.5★ &amp; above</option>
+            <option value="4.0" {% if min_rating_filter == 4.0 %}selected{% endif %}>4.0★ &amp; above</option>
+            <option value="4.5" {% if min_rating_filter == 4.5 %}selected{% endif %}>4.5★ &amp; above</option>
+          </select>
+        </label>
+
+        <label class="select-wrap">
+          <span class="sr-only">Sort recommendations</span>
+          <select id="sortSelect" class="toolbar-select">
+            <option value="score" {% if sort_by == 'score' %}selected{% endif %}>Sort: Match Score</option>
+            <option value="rating" {% if sort_by == 'rating' %}selected{% endif %}>Sort: Highest Rating</option>
+            <option value="year" {% if sort_by == 'year' %}selected{% endif %}>Sort: Newest First</option>
+            <option value="title" {% if sort_by == 'title' %}selected{% endif %}>Sort: Title A–Z</option>
+          </select>
+        </label>
+
+        <button type="button" class="btn btn-outline btn-sm" id="clearFiltersBtn">Clear Filters</button>
+      </div>
+    </div>
+
+    <div class="results-count-row">
+      <span id="visibleCountLabel">Showing <strong>{{ results|length }}</strong> recommendation{{ 's' if results|length != 1 else '' }}</span>
+      <span class="results-hint">Click <strong>“Why Recommended?”</strong> on any card to inspect the exact IF-THEN rules that fired.</span>
+    </div>
+
+    <!-- Recommendations Grid -->
+    {% if results %}
+    <div class="rec-grid" id="recGrid">
+      {% for rec in results %}
+      <article
+        class="rec-card"
+        data-title="{{ rec.title|lower }}"
+        data-author="{{ rec.author|lower }}"
+        data-genre="{{ rec.genre }}"
+        data-language="{{ rec.language|lower }}"
+        data-description="{{ rec.description|lower }}"
+        data-tags="{{ (rec.tags or '')|lower }}"
+        data-rating="{{ rec.rating }}"
+        data-score="{{ rec.score }}"
+        data-year="{{ rec.year or 0 }}"
+      >
+        <div class="rec-top">
+          <div class="rec-cover-wrap">
+            <img src="{{ rec.cover_image }}" alt="{{ rec.title }} cover" loading="lazy" />
+            <span class="rank-badge">#{{ loop.index }}</span>
+          </div>
+
+          <div class="rec-body">
+            <div class="rec-badges-row">
+              <span class="genre-pill">{{ rec.genre }}</span>
+              <span class="lang-pill-sm">{{ rec.language }}</span>
+              <span class="rating-pill">★ {{ "%.1f"|format(rec.rating) }}</span>
+            </div>
+
+            <h3 class="rec-title">{{ rec.title }}</h3>
+            <p class="rec-author">by {{ rec.author }}{% if rec.year %} <span class="rec-year">· {{ rec.year }}</span>{% endif %}</p>
+            <p class="rec-desc">{{ rec.description }}</p>
+
+            <!-- Score Bar -->
+            <div class="score-box">
+              <div class="score-box-head">
+                <span class="tier-badge {% if rec.match_tier == 'Top Match' %}tier-top{% elif rec.match_tier == 'Strong Match' %}tier-strong{% elif rec.match_tier == 'Good Match' %}tier-good{% else %}tier-explore{% endif %}">
+                  {{ rec.match_tier }}
+                </span>
+                <strong class="score-numeric">{{ rec.score }} pts <span class="score-pct">({{ rec.match_pct }}%)</span></strong>
+              </div>
+              <div class="score-meter" aria-label="Recommendation match {{ rec.match_pct }} percent">
+                <span style="width: {{ rec.match_pct }}%"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Explainable Why Recommended Drawer -->
+        <div class="why-panel">
+          <button type="button" class="why-toggle" aria-expanded="false">
+            <span class="why-toggle-label">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+              </svg>
+              Why Recommended? <span class="rule-count-pill">{{ rec.triggered_rules|length }} rule{{ 's' if rec.triggered_rules|length != 1 else '' }}</span>
+            </span>
+            <span class="why-arrow">▾</span>
+          </button>
+
+          <div class="why-body" hidden>
+            <p class="why-intro">Recommended because:</p>
+            <ul class="rule-trace-list">
+              {% for rule in rec.triggered_rules %}
+              <li class="rule-trace-item">
+                <div class="trace-meta">
+                  <span class="rule-id-badge">{{ rule.rule_id }}</span>
+                  <span class="trace-delta {% if rule.score_delta > 0 %}pos{% endif %}">
+                    {% if rule.score_delta > 0 %}+{{ rule.score_delta }} pts{% else %}PASS{% endif %}
+                  </span>
+                </div>
+                <span class="trace-text">{{ rule.explanation }}</span>
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="empty-state" id="clientEmptyState" hidden>
+      <div class="empty-icon">◈</div>
+      <h3>No books match those quick filters</h3>
+      <p>Try clearing your search or widening the rating/genre dropdown above.</p>
+      <button type="button" class="btn btn-primary" id="emptyClearBtn">Clear Filters</button>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-icon">◈</div>
+      <h3>Every book was filtered out by strict rules</h3>
+      <p>Your active constraints (such as strict language matching combined with a high minimum rating or many read exclusions) left no matching candidates.</p>
+      <div class="hero-actions" style="justify-content:center;">
+        <a href="{{ url_for('preferences') }}" class="btn btn-primary">Loosen Preferences</a>
+        <a href="{{ url_for('reset_preferences', next='recommendations') }}" class="btn btn-outline">Show All Books</a>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

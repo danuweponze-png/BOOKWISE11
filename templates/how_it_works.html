@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block title %}How It Works — BookWise Expert System{% endblock %}
+
+{% block content %}
+<section class="page-hero page-hero-compact">
+  <div class="container">
+    <div class="eyebrow"><span class="eyebrow-dot"></span>Expert System Architecture</div>
+    <h1>How BookWise Recommends Books</h1>
+    <p class="page-subtitle">
+      No black-box neural networks or external AI APIs—BookWise runs a deterministic, forward-chaining production-rule engine in Python backed by SQLite.
+    </p>
+  </div>
+</section>
+
+<!-- 6-Step Visual Pipeline -->
+<section class="section section-tight">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <span class="section-kicker">Forward-Chaining Pipeline</span>
+        <h2>From Preferences to Ranked Shelf</h2>
+      </div>
+    </div>
+
+    <div class="pipeline-grid">
+      <div class="pipeline-step">
+        <span class="pipeline-num">1</span>
+        <h3>User Selects Preferences</h3>
+        <p>Favorite genres, authors, language, minimum rating, themes, and already-read books enter Working Memory as facts.</p>
+      </div>
+      <div class="pipeline-step">
+        <span class="pipeline-num">2</span>
+        <h3>SQLite Knowledge Retrieval</h3>
+        <p>The backend fetches all {{ meta.total_books }} structured book records (title, author, genre, rating, language, tags) from <code>books.db</code>.</p>
+      </div>
+      <div class="pipeline-step">
+        <span class="pipeline-num">3</span>
+        <h3>Production Rules Evaluated</h3>
+        <p>Each book passes through Phase 1 gates (exclusions), Phase 2 preference &amp; inference rules, and Phase 3 chained synergies.</p>
+      </div>
+      <div class="pipeline-step">
+        <span class="pipeline-num">4</span>
+        <h3>Inference Engine Matches</h3>
+        <p>When an IF condition holds true, the rule fires, records its trace inside working memory, and triggers higher-order rules.</p>
+      </div>
+      <div class="pipeline-step">
+        <span class="pipeline-num">5</span>
+        <h3>Score &amp; Rank Calculation</h3>
+        <p>Accumulated rule weights are normalized against the profile's theoretical maximum to rank the strongest matches first.</p>
+      </div>
+      <div class="pipeline-step">
+        <span class="pipeline-num">6</span>
+        <h3>Explainable Results Shown</h3>
+        <p>Every book card exposes a “Why Recommended?” audit trail citing the exact Rule IDs and point contributions.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Interactive Live Rule Simulator -->
+<section class="section section-tinted" id="simulator">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <span class="section-kicker">Interactive Lab</span>
+        <h2>Live Rule Evaluation Simulator</h2>
+        <p>Pick any book from SQLite and test how every single IF-THEN rule fires against your chosen profile.</p>
+      </div>
+    </div>
+
+    <div class="sim-layout">
+      <form class="sim-controls" id="simForm">
+        <div class="sim-field">
+          <label for="simBook">Candidate Book</label>
+          <select id="simBook" class="toolbar-select full">
+            {% for b in all_books %}
+              <option value="{{ b.id }}" {% if b.title == 'The Hobbit' %}selected{% endif %}>
+                {{ b.title }} — {{ b.author }} ({{ b.genre }}, {{ b.language }}, {{ "%.1f"|format(b.rating) }}★)
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="sim-field-row">
+          <div class="sim-field">
+            <label for="simGenre">Preferred Genre</label>
+            <select id="simGenre" class="toolbar-select full">
+              <option value="">None</option>
+              {% for g in meta.genres %}
+                <option value="{{ g }}" {% if g == 'Fantasy' %}selected{% endif %}>{{ g }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="sim-field">
+            <label for="simLanguage">Preferred Language</label>
+            <select id="simLanguage" class="toolbar-select full">
+              <option value="Any">Any Language</option>
+              {% for l in meta.languages %}
+                <option value="{{ l }}" {% if l == 'English' %}selected{% endif %}>{{ l }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="sim-field-row">
+          <div class="sim-field">
+            <label for="simAuthor">Preferred Author</label>
+            <select id="simAuthor" class="toolbar-select full">
+              <option value="">None</option>
+              {% for a in meta.authors %}
+                <option value="{{ a }}" {% if a == 'J.R.R. Tolkien' %}selected{% endif %}>{{ a }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="sim-field">
+            <label for="simRating">Minimum Rating</label>
+            <select id="simRating" class="toolbar-select full">
+              <option value="0">Any</option>
+              <option value="3.0">3.0+</option>
+              <option value="3.5">3.5+</option>
+              <option value="4.0" selected>4.0+</option>
+              <option value="4.5">4.5+</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="sim-field">
+          <label for="simInterest">Reading Interest</label>
+          <select id="simInterest" class="toolbar-select full">
+            <option value="">None</option>
+            {% for intr in meta.interests %}
+              <option value="{{ intr }}" {% if intr == 'Magic & Mythology' %}selected{% endif %}>{{ intr }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <label class="toggle-row sim-toggle">
+          <input type="checkbox" id="simReadToggle" />
+          <span>Pretend I have already read this book (tests <code>R01</code>)</span>
+        </label>
+
+        <button type="submit" class="btn btn-primary btn-block" id="simRunBtn">
+          Run Inference Trace →
+        </button>
+      </form>
+
+      <div class="sim-output" id="simOutput">
+        <div class="sim-empty">Click <strong>Run Inference Trace</strong> to inspect rule-by-rule evaluation.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Complete IF-THEN Knowledge Base -->
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <span class="section-kicker">Production Knowledge Base</span>
+        <h2>All {{ rules|length }} IF-THEN Rules</h2>
+        <p>Ordered by inference phase and conflict-resolution priority.</p>
+      </div>
+    </div>
+
+    {% for phase_num, phase_title, phase_desc in [
+      (1, 'Phase 1 · Gates & Exclusion Rules', 'Short-circuit hard constraints before scoring runs.'),
+      (2, 'Phase 2 · Preference, Quality & Inference Rules', 'Primary attribute matching plus semantic affinity reasoning.'),
+      (3, 'Phase 3 · Chained Synergy & Discovery Rules', 'Higher-order rules that inspect previously fired rules in working memory.')
+    ] %}
+    <div class="phase-block">
+      <div class="phase-header">
+        <h3>{{ phase_title }}</h3>
+        <span>{{ phase_desc }}</span>
+      </div>
+      <div class="rules-kb-grid">
+        {% for rule in rules if rule.phase == phase_num %}
+        <article class="kb-rule-card">
+          <div class="rule-card-head">
+            <div class="rule-head-left">
+              <span class="rule-id-badge">{{ rule.rule_id }}</span>
+              <span class="rule-cat-tag cat-{{ rule.category }}">{{ rule.category }}</span>
+            </div>
+            <span class="rule-weight-chip">{{ rule.weight_label }}</span>
+          </div>
+          <h4>{{ rule.name }}</h4>
+          <div class="rule-syntax">
+            <div><span class="kw">IF</span> {{ rule.if_clause }}</div>
+            <div><span class="kw kw-then">THEN</span> {{ rule.then_clause }}</div>
+          </div>
+          <p class="rule-example"><strong>Example:</strong> {{ rule.example }}</p>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+
+    <!-- Domain Knowledge: Genre Affinity Map -->
+    <div class="affinity-card">
+      <div class="affinity-head">
+        <span class="section-kicker">Domain Knowledge Table (Rule R03)</span>
+        <h3>Genre Affinity Map</h3>
+        <p>Even if a book isn't in your exact chosen genre, our expert system infers related literary tastes using this curated graph.</p>
+      </div>
+      <div class="affinity-grid">
+        {% for genre, related in affinity_map.items() %}
+        <div class="affinity-row">
+          <strong class="affinity-src">{{ genre }}</strong>
+          <span class="affinity-arrow">→</span>
+          <div class="affinity-targets">
+            {% for target in related %}
+              <span>{{ target }}</span>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}BookWise — Production-Rule Book Recommender{% endblock %}</title>
+  <meta name="description" content="Discover books tailored to your interests using a transparent, IF-THEN production-rule expert system with explainable scoring." />
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('favicon') }}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='3') }}" />
+</head>
+<body>
+  <header class="site-header" id="siteHeader">
+    <div class="container nav-wrap">
+      <a href="{{ url_for('index') }}" class="brand" aria-label="BookWise Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="26" height="26" fill="none">
+            <path d="M5 7.5C5 6.4 5.9 5.5 7 5.5H13.5C15.1 5.5 16 6.4 16 8V26.5C15.1 25.4 13.7 24.8 12.2 24.8H7C5.9 24.8 5 23.9 5 22.8V7.5Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+            <path d="M27 7.5C27 6.4 26.1 5.5 25 5.5H18.5C16.9 5.5 16 6.4 16 8V26.5C16.9 25.4 18.3 24.8 19.8 24.8H25C26.1 24.8 27 23.9 27 22.8V7.5Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+            <circle cx="16" cy="3.4" r="1.8" fill="#C46D3B"/>
+          </svg>
+        </span>
+        <span class="brand-text">Book<span class="brand-accent">Wise</span></span>
+      </a>
+
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="Toggle navigation" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+
+      <nav class="main-nav" id="mainNav" aria-label="Main navigation">
+        <a href="{{ url_for('index') }}" class="nav-link {% if request.endpoint == 'index' %}active{% endif %}">Home</a>
+        <a href="{{ url_for('preferences') }}" class="nav-link {% if request.endpoint == 'preferences' %}active{% endif %}">
+          Preferences
+          {% if active_pref_count > 0 %}
+            <span class="nav-badge" title="{{ active_pref_count }} active preferences">{{ active_pref_count }}</span>
+          {% endif %}
+        </a>
+        <a href="{{ url_for('recommendations') }}" class="nav-link {% if request.endpoint == 'recommendations' %}active{% endif %}">Recommendations</a>
+        <a href="{{ url_for('how_it_works') }}" class="nav-link {% if request.endpoint == 'how_it_works' %}active{% endif %}">How It Works</a>
+        <button type="button" class="btn btn-outline btn-sm nav-surprise" id="surpriseBtn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="16 3 21 3 21 8"></polyline>
+            <line x1="4" y1="20" x2="21" y2="3"></line>
+            <polyline points="21 16 21 21 16 21"></polyline>
+            <line x1="15" y1="15" x2="21" y2="21"></line>
+            <line x1="4" y1="4" x2="9" y2="9"></line>
+          </svg>
+          Surprise Me
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a href="{{ url_for('index') }}" class="brand footer-logo">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="24" height="24" fill="none">
+              <path d="M5 7.5C5 6.4 5.9 5.5 7 5.5H13.5C15.1 5.5 16 6.4 16 8V26.5C15.1 25.4 13.7 24.8 12.2 24.8H7C5.9 24.8 5 23.9 5 22.8V7.5Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+              <path d="M27 7.5C27 6.4 26.1 5.5 25 5.5H18.5C16.9 5.5 16 6.4 16 8V26.5C16.9 25.4 18.3 24.8 19.8 24.8H25C26.1 24.8 27 23.9 27 22.8V7.5Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+              <circle cx="16" cy="3.4" r="1.8" fill="#C46D3B"/>
+            </svg>
+          </span>
+          <span class="brand-text">Book<span class="brand-accent">Wise</span></span>
+        </a>
+        <p class="footer-desc">A transparent, production-rule-based expert system for discovering books across genres and languages—zero black-box AI, every recommendation fully explainable.</p>
+      </div>
+      <div>
+        <h4>Explore</h4>
+        <ul>
+          <li><a href="{{ url_for('index') }}">Homepage</a></li>
+          <li><a href="{{ url_for('preferences') }}">Choose Preferences</a></li>
+          <li><a href="{{ url_for('recommendations') }}">Recommendations</a></li>
+          <li><a href="{{ url_for('how_it_works') }}">How It Works</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Popular Genres</h4>
+        <ul>
+          <li><a href="{{ url_for('recommendations', genre='Fantasy') }}">Fantasy</a></li>
+          <li><a href="{{ url_for('recommendations', genre='Science Fiction') }}">Science Fiction</a></li>
+          <li><a href="{{ url_for('recommendations', genre='Mystery') }}">Mystery</a></li>
+          <li><a href="{{ url_for('recommendations', genre='Self-Help') }}">Self-Help</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>System Architecture</h4>
+        <ul>
+          <li><span>{{ rule_count }} IF-THEN Production Rules</span></li>
+          <li><span>Forward-Chaining Engine</span></li>
+          <li><span>SQLite Book Knowledge Base</span></li>
+          <li><span>Flask · HTML5 · CSS3 · JS</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>&copy; 2026 BookWise Expert System</span>
+      <span>Built for explainable, rule-based book discovery.</span>
+    </div>
+  </footer>
+
+  <!-- Random Book Discovery Modal -->
+  <div class="modal-backdrop" id="randomModal" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="randomModalTitle">
+    <div class="modal-card modal-book">
+      <button type="button" class="modal-close" data-close-modal="randomModal" aria-label="Close modal">&times;</button>
+      <div class="modal-eyebrow">Random Discovery</div>
+      <div class="modal-book-body" id="randomModalBody">
+        <div class="loading-pulse">Picking a book from the shelves…</div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" id="randomAgainBtn">Spin Again</button>
+        <a href="{{ url_for('preferences') }}" class="btn btn-primary">Personalize My Picks</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generic Book Quick-View / Explanation Modal -->
+  <div class="modal-backdrop" id="detailModal" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+    <div class="modal-card modal-wide">
+      <button type="button" class="modal-close" data-close-modal="detailModal" aria-label="Close modal">&times;</button>
+      <div id="detailModalBody"></div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/script.js', v='3') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
