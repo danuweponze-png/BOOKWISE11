@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 420" width="300" height="420" role="img" aria-label="Operating Systems: Internals and Design Principles VTU cover">
+  <defs>
+    <linearGradient id="vtu_70f9e07a" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E2B4A"/>
+      <stop offset="100%" stop-color="#10182B"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="420" fill="url(#vtu_70f9e07a)"/>
+  <rect x="0" y="0" width="12" height="420" fill="#000000" opacity="0.24"/>
+  <line x1="14" y1="0" x2="14" y2="420" stroke="#FFFFFF" stroke-width="1" opacity="0.1"/>
+  <rect x="20" y="20" width="260" height="380" rx="2" fill="none" stroke="#6EC6CA" stroke-width="0.9" opacity="0.34"/>
+  <ellipse cx="212" cy="54" rx="44" ry="12" fill="#6EC6CA" opacity="0.3"/><path d="M168 54 L168 82 A44 12 0 0 0 256 82 L256 54" fill="#6EC6CA" opacity="0.14"/><path d="M168 82 L168 110 A44 12 0 0 0 256 110 L256 82" fill="#6EC6CA" opacity="0.22"/><ellipse cx="212" cy="82" rx="44" ry="12" fill="none" stroke="#6EC6CA" stroke-width="1.2" opacity="0.55"/>
+  <rect x="28" y="34" width="84" height="24" rx="5" fill="#6EC6CA"/>
+  <text x="70" y="50" text-anchor="middle" font-family="monospace" font-size="11.5" fill="#131D18" font-weight="700">BCS303</text>
+  <text x="28" y="79" font-family="-apple-system, 'Segoe UI', Arial, sans-serif" font-size="10" letter-spacing="1.6" fill="#6EC6CA" font-weight="700">ISE · SEM 3</text>
+  <line x1="28" y1="166" x2="78" y2="166" stroke="#6EC6CA" stroke-width="2" opacity="0.88"/>
+  <text font-family="Georgia, 'Times New Roman', serif" font-size="21" font-weight="700" fill="#F4F8FA">
+    <tspan x="28" y="202">Operating</tspan>
+    <tspan x="28" y="229">Systems:</tspan>
+    <tspan x="28" y="256">Internals…</tspan>
+  </text>
+  <line x1="28" y1="312" x2="272" y2="312" stroke="#6EC6CA" stroke-width="0.7" opacity="0.35"/>
+  <text x="28" y="339" font-family="-apple-system, 'Segoe UI', Arial, sans-serif" font-size="11" letter-spacing="1.2" fill="#F4F8FA" opacity="0.92" font-weight="600">WILLIAM STALLINGS</text>
+  <text x="28" y="376" font-family="-apple-system, 'Segoe UI', Arial, sans-serif" font-size="9.5" letter-spacing="1.4" fill="#6EC6CA" opacity="0.9">VTU · 2022 SCHEME</text>
+</svg>

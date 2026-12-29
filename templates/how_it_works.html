@@ -70,12 +70,12 @@
 
     <div class="sim-layout">
       <form class="sim-controls" id="simForm">
-        <div class="sim-field">
-          <label for="simBook">Candidate Book</label>
+      <div class="sim-field">
+          <label for="simBook">Candidate VTU Textbook</label>
           <select id="simBook" class="toolbar-select full">
             {% for b in all_books %}
-              <option value="{{ b.id }}" {% if b.title == 'The Hobbit' %}selected{% endif %}>
-                {{ b.title }} — {{ b.author }} ({{ b.genre }}, {{ b.language }}, {{ "%.1f"|format(b.rating) }}★)
+              <option value="{{ b.id }}" {% if 'CLRS' in b.title %}selected{% endif %}>
+                {{ b.subject_code }} · {{ b.title }} — {{ b.author }} ({{ b.branch }} Sem {{ b.semester }}, {{ "%.1f"|format(b.rating) }}★)
               </option>
             {% endfor %}
           </select>
@@ -83,21 +83,21 @@
 
         <div class="sim-field-row">
           <div class="sim-field">
-            <label for="simGenre">Preferred Genre</label>
+            <label for="simGenre">Subject Category</label>
             <select id="simGenre" class="toolbar-select full">
               <option value="">None</option>
               {% for g in meta.genres %}
-                <option value="{{ g }}" {% if g == 'Fantasy' %}selected{% endif %}>{{ g }}</option>
+                <option value="{{ g }}" {% if g == 'Core CS & Algorithms' %}selected{% endif %}>{{ g }}</option>
               {% endfor %}
             </select>
           </div>
 
           <div class="sim-field">
-            <label for="simLanguage">Preferred Language</label>
+            <label for="simLanguage">VTU Branch</label>
             <select id="simLanguage" class="toolbar-select full">
-              <option value="Any">Any Language</option>
-              {% for l in meta.languages %}
-                <option value="{{ l }}" {% if l == 'English' %}selected{% endif %}>{{ l }}</option>
+              <option value="Any">Any Branch</option>
+              {% for l in meta.branches %}
+                <option value="{{ l }}" {% if l == 'CSE' %}selected{% endif %}>{{ l }}</option>
               {% endfor %}
             </select>
           </div>
@@ -109,7 +109,7 @@
             <select id="simAuthor" class="toolbar-select full">
               <option value="">None</option>
               {% for a in meta.authors %}
-                <option value="{{ a }}" {% if a == 'J.R.R. Tolkien' %}selected{% endif %}>{{ a }}</option>
+                <option value="{{ a }}" {% if a == 'Thomas H. Cormen' %}selected{% endif %}>{{ a }}</option>
               {% endfor %}
             </select>
           </div>
@@ -118,7 +118,6 @@
             <label for="simRating">Minimum Rating</label>
             <select id="simRating" class="toolbar-select full">
               <option value="0">Any</option>
-              <option value="3.0">3.0+</option>
               <option value="3.5">3.5+</option>
               <option value="4.0" selected>4.0+</option>
               <option value="4.5">4.5+</option>
@@ -127,11 +126,11 @@
         </div>
 
         <div class="sim-field">
-          <label for="simInterest">Reading Interest</label>
+          <label for="simInterest">Study Focus / Topic</label>
           <select id="simInterest" class="toolbar-select full">
             <option value="">None</option>
             {% for intr in meta.interests %}
-              <option value="{{ intr }}" {% if intr == 'Magic & Mythology' %}selected{% endif %}>{{ intr }}</option>
+              <option value="{{ intr }}" {% if intr == 'Algorithms & Complexity' %}selected{% endif %}>{{ intr }}</option>
             {% endfor %}
           </select>
         </div>
@@ -200,8 +199,8 @@
     <div class="affinity-card">
       <div class="affinity-head">
         <span class="section-kicker">Domain Knowledge Table (Rule R03)</span>
-        <h3>Genre Affinity Map</h3>
-        <p>Even if a book isn't in your exact chosen genre, our expert system infers related literary tastes using this curated graph.</p>
+        <h3>VTU Subject Affinity Map</h3>
+        <p>Even if a textbook isn't in your exact chosen category, our rule engine infers closely supporting VTU engineering subjects.</p>
       </div>
       <div class="affinity-grid">
         {% for genre, related in affinity_map.items() %}

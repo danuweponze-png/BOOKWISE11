@@ -56,13 +56,13 @@
       <span class="profile-bar-label">Active Rules Input:</span>
       <div class="profile-chips">
         {% for g in prefs.genres %}
-          <span class="profile-chip chip-genre">Genre: {{ g }}</span>
+          <span class="profile-chip chip-genre">Category: {{ g }}</span>
         {% endfor %}
         {% for a in prefs.authors %}
           <span class="profile-chip chip-author">Author: {{ a }}</span>
         {% endfor %}
         {% if prefs.language and prefs.language != 'Any' %}
-          <span class="profile-chip chip-lang">Language: {{ prefs.language }}{% if prefs.strict_language %} (strict){% endif %}</span>
+          <span class="profile-chip chip-lang">Branch: {{ prefs.language }}{% if prefs.strict_language %} (strict){% endif %}</span>
         {% endif %}
         {% if prefs.min_rating > 0 %}
           <span class="profile-chip chip-rating">Rating ≥ {{ "%.1f"|format(prefs.min_rating) }}★</span>
@@ -119,12 +119,12 @@
       <div class="toolbar-controls">
         <label class="select-wrap">
           <span class="sr-only">Filter by genre</span>
-          <select id="genreFilter" class="toolbar-select">
-            <option value="All">All Genres</option>
-            {% for g in all_genres %}
-              <option value="{{ g }}" {% if genre_filter == g %}selected{% endif %}>{{ g }}</option>
-            {% endfor %}
-          </select>
+        <select id="genreFilter" class="toolbar-select">
+          <option value="All">All Categories</option>
+          {% for g in all_genres %}
+            <option value="{{ g }}" {% if genre_filter == g %}selected{% endif %}>{{ g }}</option>
+          {% endfor %}
+        </select>
         </label>
 
         <label class="select-wrap">
@@ -165,7 +165,7 @@
         data-title="{{ rec.title|lower }}"
         data-author="{{ rec.author|lower }}"
         data-genre="{{ rec.genre }}"
-        data-language="{{ rec.language|lower }}"
+        data-language="{{ ((rec.subject_code or '') ~ ' ' ~ (rec.branch or rec.language) ~ ' sem ' ~ (rec.semester or ''))|lower }}"
         data-description="{{ rec.description|lower }}"
         data-tags="{{ (rec.tags or '')|lower }}"
         data-rating="{{ rec.rating }}"
@@ -180,8 +180,11 @@
 
           <div class="rec-body">
             <div class="rec-badges-row">
+              {% if rec.subject_code %}
+                <span class="vtu-code-pill">{{ rec.subject_code }}</span>
+              {% endif %}
               <span class="genre-pill">{{ rec.genre }}</span>
-              <span class="lang-pill-sm">{{ rec.language }}</span>
+              <span class="lang-pill-sm">{{ rec.branch or rec.language }} · Sem {{ rec.semester or '-' }}</span>
               <span class="rating-pill">★ {{ "%.1f"|format(rec.rating) }}</span>
             </div>
 
