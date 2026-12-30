@@ -19,6 +19,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initRecommendationsPage();
   initRuleSimulator();
   initAgentDrawer();
+  initBookReader();
 });
 
 function escapeHtml(str) {
@@ -157,7 +158,8 @@ function initQuickView() {
           renderBookModalMarkup(book) +
           `<div class="modal-actions">
              <button type="button" class="btn btn-outline" data-close-inline>Close</button>
-             <a href="/recommendations?genre=${encodeURIComponent(book.genre)}" class="btn btn-primary">Explore More ${escapeHtml(book.genre)} →</a>
+             <a href="/recommendations?genre=${encodeURIComponent(book.genre)}" class="btn btn-ghost">More ${escapeHtml(book.genre)}</a>
+             <a href="/read/${encodeURIComponent(book.id)}" class="btn btn-primary">Read Book →</a>
            </div>`;
         body
           .querySelector("[data-close-inline]")
@@ -188,7 +190,9 @@ function initRandomDiscovery() {
       if (!res.ok) throw new Error("Failed to fetch random book");
       const data = await res.json();
       lastId = data.book.id;
-      body.innerHTML = renderBookModalMarkup(data.book);
+      body.innerHTML =
+        renderBookModalMarkup(data.book) +
+        `<div style="margin-top:14px;"><a href="/read/${encodeURIComponent(data.book.id)}" class="btn btn-primary btn-sm">Read This Book →</a></div>`;
     } catch (err) {
       body.innerHTML = `<div class="loading-pulse">Could not load a random book. Please try again.</div>`;
     }
@@ -665,6 +669,7 @@ function initAgentDrawer() {
                 ? `<div class="agent-score-pill">${escapeHtml(b.score)} pts${b.match_pct != null ? ` · ${escapeHtml(b.match_pct)}%` : ""}</div>`
                 : ""
             }
+            <div><a class="agent-read-link" href="/read/${encodeURIComponent(b.id)}">Read Book →</a></div>
           </div>
         </div>`
         )
@@ -817,4 +822,129 @@ function initAgentDrawer() {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !drawer.hidden) toggleDrawer(false);
   });
+}
+
+/* ---------- BookWise Distraction-Free Reader ---------- */
+function initBookReader() {
+  const shell = document.getElementById("readerShell");
+  if (!shell) return;
+
+  const bookId = shell.dataset.bookId;
+  const page = document.getElementById("readerPage");
+  const chapters = Array.from(shell.querySelectorAll(".reader-chapter"));
+  const tocBtns = Array.from(shell.querySelectorAll(".toc-btn"));
+  const progressFill = document.getElementById("readerProgressFill");
+  const themeBtns = Array.from(shell.querySelectorAll("[data-reader-theme]"));
+  const fontDec = document.getElementById("fontDecBtn");
+  const fontInc = document.getElementById("fontIncBtn");
+  const markReadBtn = document.getElementById("markReadBtn");
+  const finishBtn = document.getElementById("finishReadingBtn");
+  const notesInput = document.getElementById("readerNotesInput");
+  const notesStatus = document.getElementById("notesSavedStatus");
+  const clearNotesBtn = document.getElementById("clearNotesBtn");
+
+  const themeKey = "bookwise_reader_theme";
+  const fontKey = "bookwise_reader_font";
+  const notesKey = `bookwise_notes_${bookId}`;
+  const secKey = `bookwise_section_${bookId}`;
+
+  // Theme restore & switch
+  function applyTheme(theme) {
+    shell.dataset.theme = theme;
+    themeBtns.forEach((b) => b.classList.toggle("active", b.dataset.readerTheme === theme));
+    try { localStorage.setItem(themeKey, theme); } catch {}
+  }
+  try {
+    const savedTheme = localStorage.getItem(themeKey);
+    if (savedTheme && ["light", "sepia", "dark"].includes(savedTheme)) applyTheme(savedTheme);
+  } catch {}
+  themeBtns.forEach((b) => b.addEventListener("click", () => applyTheme(b.dataset.readerTheme)));
+
+  // Font size restore & controls
+  let fontSize = 18;
+  try {
+    const savedSize = parseInt(localStorage.getItem(fontKey) || "18", 10);
+    if (savedSize >= 14 && savedSize <= 26) fontSize = savedSize;
+  } catch {}
+  function applyFont() {
+    if (page) page.style.setProperty("--reader-font-size", `${fontSize}px`);
+    try { localStorage.setItem(fontKey, String(fontSize)); } catch {}
+  }
+  applyFont();
+  fontDec?.addEventListener("click", () => { fontSize = Math.max(14, fontSize - 2); applyFont(); });
+  fontInc?.addEventListener("click", () => { fontSize = Math.min(26, fontSize + 2); applyFont(); });
+
+  // Chapter navigation + progress bar
+  let activeIdx = 0;
+  function showChapter(idx) {
+    activeIdx = Math.max(0, Math.min(chapters.length - 1, idx));
+    chapters.forEach((ch, i) => ch.classList.toggle("hidden-chapter", i !== activeIdx));
+    const activeId = chapters[activeIdx].dataset.chapter;
+    tocBtns.forEach((btn) => btn.classList.toggle("active", btn.dataset.chapterTarget === activeId));
+    const pct = Math.round(((activeIdx + 1) / chapters.length) * 100);
+    if (progressFill) progressFill.style.width = `${pct}%`;
+    try { localStorage.setItem(secKey, String(activeIdx)); } catch {}
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  try {
+    const savedIdx = parseInt(localStorage.getItem(secKey) || "0", 10);
+    if (!Number.isNaN(savedIdx) && savedIdx >= 0 && savedIdx < chapters.length) showChapter(savedIdx);
+  } catch {}
+
+  tocBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = chapters.findIndex((c) => c.dataset.chapter === btn.dataset.chapterTarget);
+      if (idx >= 0) showChapter(idx);
+    });
+  });
+
+  shell.addEventListener("click", (e) => {
+    const stepBtn = e.target.closest("[data-step-chapter]");
+    if (!stepBtn) return;
+    showChapter(activeIdx + parseInt(stepBtn.dataset.stepChapter, 10));
+  });
+
+  // Reading Notes auto-save
+  if (notesInput) {
+    try { notesInput.value = localStorage.getItem(notesKey) || ""; } catch {}
+    let timer = null;
+    notesInput.addEventListener("input", () => {
+      if (notesStatus) notesStatus.textContent = "Saving…";
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        try {
+          localStorage.setItem(notesKey, notesInput.value);
+          if (notesStatus) notesStatus.textContent = "Saved locally.";
+        } catch {}
+      }, 280);
+    });
+    clearNotesBtn?.addEventListener("click", () => {
+      notesInput.value = "";
+      try { localStorage.removeItem(notesKey); } catch {}
+      if (notesStatus) notesStatus.textContent = "Notes cleared.";
+    });
+  }
+
+  // Mark as Read toggle (updates Flask session -> Rule R01 exclusion!)
+  async function toggleRead(forceMarkOnly = false) {
+    if (forceMarkOnly && markReadBtn?.dataset.isRead === "true") return;
+    try {
+      const res = await fetch(`/read/${encodeURIComponent(bookId)}/mark-read`, { method: "POST" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (markReadBtn) {
+        markReadBtn.dataset.isRead = data.is_read ? "true" : "false";
+        markReadBtn.textContent = data.is_read ? "✓ Marked as Read (R01)" : "Mark as Read";
+        markReadBtn.classList.toggle("btn-outline", data.is_read);
+        markReadBtn.classList.toggle("btn-primary", !data.is_read);
+      }
+      if (finishBtn) {
+        finishBtn.textContent = data.is_read ? "✓ Finished" : "Finish & Mark Read ✓";
+      }
+    } catch {}
+  }
+
+  markReadBtn?.addEventListener("click", () => toggleRead(false));
+  finishBtn?.addEventListener("click", () => toggleRead(true));
 }

@@ -104,8 +104,8 @@
           <p class="book-author">{{ book.author }}</p>
           <p class="book-desc">{{ book.description }}</p>
           <div class="book-card-footer">
-            <span class="meta-subtle">{{ book.year or "Classic" }} · {{ book.pages or 280 }} pp.</span>
-            <a href="{{ url_for('recommendations', genre=book.genre) }}" class="text-link">Similar →</a>
+            <a href="{{ url_for('read_book', book_id=book.id) }}" class="text-link">Read Book →</a>
+            <a href="{{ url_for('recommendations', genre=book.genre) }}" class="meta-subtle">Similar</a>
           </div>
         </div>
       </article>

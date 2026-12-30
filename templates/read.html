@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}Read {{ book.title }} — BookWise Reader{% endblock %}
+
+{% block content %}
+<section class="reader-shell" id="readerShell" data-book-id="{{ book.id }}" data-theme="light">
+  <div class="container">
+    <!-- Top Reader Toolbar -->
+    <div class="reader-toolbar">
+      <div class="reader-nav-left">
+        <a href="{{ url_for('recommendations') }}" class="btn btn-outline btn-sm">← Back</a>
+        <span class="reader-book-pill">{{ book.title }}</span>
+      </div>
+
+      <div class="reader-controls">
+        <div class="reader-btn-group" role="group" aria-label="Font size">
+          <button type="button" class="reader-ctrl-btn" id="fontDecBtn" title="Smaller text">A−</button>
+          <button type="button" class="reader-ctrl-btn" id="fontIncBtn" title="Larger text">A+</button>
+        </div>
+
+        <div class="reader-btn-group" role="group" aria-label="Reading theme">
+          <button type="button" class="reader-ctrl-btn active" data-reader-theme="light">Light</button>
+          <button type="button" class="reader-ctrl-btn" data-reader-theme="sepia">Sepia</button>
+          <button type="button" class="reader-ctrl-btn" data-reader-theme="dark">Dark</button>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-sm {% if is_read %}btn-outline{% else %}btn-primary{% endif %}"
+          id="markReadBtn"
+          data-book-id="{{ book.id }}"
+          data-is-read="{{ 'true' if is_read else 'false' }}"
+        >
+          {% if is_read %}✓ Marked as Read (R01){% else %}Mark as Read{% endif %}
+        </button>
+      </div>
+    </div>
+
+    <!-- Reading Progress Bar -->
+    <div class="reader-progress-track" aria-label="Reading progress">
+      <span class="reader-progress-fill" id="readerProgressFill" style="width: 33%"></span>
+    </div>
+
+    <div class="reader-layout">
+      <!-- Left Chapter / Book Info Rail -->
+      <aside class="reader-sidebar">
+        <div class="reader-cover-box">
+          <img src="{{ book.cover_image }}" alt="{{ book.title }} cover" />
+        </div>
+        <div class="reader-book-facts">
+          <span class="genre-pill">{{ book.genre }}</span>
+          <span class="rating-pill">★ {{ "%.1f"|format(book.rating) }}</span>
+        </div>
+        <h2>{{ book.title }}</h2>
+        <p class="reader-author">by {{ book.author }}</p>
+        <p class="reader-small-meta">
+          {{ book.language }} · {{ book.year or "Classic" }} · {{ book.pages or 280 }} pp.
+        </p>
+
+        <nav class="reader-toc" aria-label="Reader sections">
+          <span class="toc-label">Sections</span>
+          {% for ch in chapters %}
+          <button type="button" class="toc-btn {% if loop.first %}active{% endif %}" data-chapter-target="{{ ch.id }}">
+            {{ ch.label }}
+          </button>
+          {% endfor %}
+          <button type="button" class="toc-btn" data-chapter-target="notes">
+            My Reading Notes
+          </button>
+        </nav>
+      </aside>
+
+      <!-- Main Reading Canvas -->
+      <article class="reader-page" id="readerPage">
+        {% for ch in chapters %}
+        <section class="reader-chapter {% if not loop.first %}hidden-chapter{% endif %}" data-chapter="{{ ch.id }}">
+          <div class="chapter-kicker">{{ ch.label }}</div>
+          <h1>{{ ch.heading }}</h1>
+          {% for para in ch.body.split('\n\n') %}
+            <p class="reader-para">{{ para }}</p>
+          {% endfor %}
+
+          {% if ch.id == 'where-to-read' %}
+          <div class="reader-ext-links">
+            {% for link in external_links %}
+            <a
+              href="{{ link.url }}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn {% if link.primary %}btn-primary{% else %}btn-outline{% endif %} btn-lg"
+            >
+              {{ link.label }}
+            </a>
+            {% endfor %}
+          </div>
+          {% if is_public_domain %}
+          <p class="reader-pd-note">
+            ✦ Public-domain classic: full free text is typically available on Project Gutenberg &amp; Open Library.
+          </p>
+          {% endif %}
+          {% endif %}
+
+          <div class="reader-chapter-nav">
+            {% if not loop.first %}
+              <button type="button" class="btn btn-outline btn-sm" data-step-chapter="-1">← Previous Section</button>
+            {% else %}
+              <span></span>
+            {% endif %}
+            <button type="button" class="btn btn-primary btn-sm" data-step-chapter="1">Next Section →</button>
+          </div>
+        </section>
+        {% endfor %}
+
+        <!-- Personal Reading Notes Section (saved in browser localStorage) -->
+        <section class="reader-chapter hidden-chapter" data-chapter="notes">
+          <div class="chapter-kicker">Saved Locally in Your Browser</div>
+          <h1>My Reading Notes</h1>
+          <p class="reader-para">Jot down favorite quotes, key takeaways, or chapter bookmarks for <strong>{{ book.title }}</strong>.</p>
+          <textarea
+            id="readerNotesInput"
+            class="reader-notes-box"
+            rows="9"
+            placeholder="Write your thoughts, favorite quotes, or bookmark (e.g., Chapter 4, page 82)…"
+          ></textarea>
+          <div class="reader-notes-footer">
+            <span id="notesSavedStatus">Auto-saves locally as you type.</span>
+            <button type="button" class="btn btn-outline btn-sm" id="clearNotesBtn">Clear Notes</button>
+          </div>
+          <div class="reader-chapter-nav">
+            <button type="button" class="btn btn-outline btn-sm" data-step-chapter="-1">← Previous Section</button>
+            <button type="button" class="btn btn-primary btn-sm" id="finishReadingBtn">
+              {% if is_read %}✓ Finished{% else %}Finish &amp; Mark Read ✓{% endif %}
+            </button>
+          </div>
+        </section>
+      </article>
+    </div>
+
+    <!-- Read Next (Rule-Based Suggestions) -->
+    {% if read_next %}
+    <div class="reader-next-wrap">
+      <div class="section-header" style="margin-bottom:18px;">
+        <div>
+          <span class="section-kicker">Inference Engine Picks</span>
+          <h2>Read Next After {{ book.title }}</h2>
+        </div>
+        <a href="{{ url_for('recommendations') }}" class="text-link">See All Matches →</a>
+      </div>
+      <div class="reader-next-grid">
+        {% for nb in read_next %}
+        <a href="{{ url_for('read_book', book_id=nb.id) }}" class="reader-next-card">
+          <img src="{{ nb.cover_image }}" alt="{{ nb.title }} cover" />
+          <div>
+            <span class="genre-pill">{{ nb.genre }}</span>
+            <h3>{{ nb.title }}</h3>
+            <p>{{ nb.author }} · ★ {{ "%.1f"|format(nb.rating) }}</p>
+            <span class="text-link">Read Book →</span>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

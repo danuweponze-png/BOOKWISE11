@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import random
 from typing import Any, Dict, List
+from urllib.parse import quote_plus
 
 from flask import (
     Flask,
@@ -194,6 +195,161 @@ def recommendations():
         genre_filter=genre_filter,
         min_rating_filter=min_rating_filter,
     )
+
+
+# Public-domain classics where Project Gutenberg editions are typically available
+PUBLIC_DOMAIN_AUTHORS = {
+    "Jane Austen",
+    "Bram Stoker",
+    "Mary Shelley",
+    "Arthur Conan Doyle",
+    "Robert Louis Stevenson",
+    "Alexandre Dumas",
+    "Munshi Premchand",
+}
+
+
+def _build_reader_chapters(book: Dict[str, Any]) -> List[Dict[str, str]]:
+    """Build structured, distraction-free reader sections for a book."""
+    tags = [t.strip() for t in (book.get("tags") or "").split(",") if t.strip()]
+    tag_text = ", ".join(tags) if tags else book["genre"]
+    est_hours = max(1, round((book.get("pages") or 260) / 55))
+    is_pd = book["author"] in PUBLIC_DOMAIN_AUTHORS
+
+    return [
+        {
+            "id": "overview",
+            "label": "Chapter Guide · Overview",
+            "heading": book["title"],
+            "body": (
+                f"{book['description']}\n\n"
+                f"Originally published in {book.get('year') or 'classic edition'}, this {book['language']}-language "
+                f"{book['genre']} book runs approximately {book.get('pages') or 280} pages "
+                f"(about {est_hours} hour{'s' if est_hours != 1 else ''} of relaxed reading) and carries a "
+                f"reader rating of {book['rating']:.1f} out of 5.0.\n\n"
+                f"Written by {book['author']}, it is cataloged in BookWise under: {tag_text}."
+            ),
+        },
+        {
+            "id": "themes",
+            "label": "Section 2 · Themes & Reading Notes",
+            "heading": "Core Themes to Watch For",
+            "body": (
+                f"As you read {book['title']}, pay attention to how {book['author']} weaves together "
+                f"{tag_text.lower()}.\n\n"
+                f"• Primary genre lens: {book['genre']} — notice the pacing, world-building, and voice.\n"
+                f"• Language & edition: {book['language']} — savor how phrasing and idioms shape the mood.\n"
+                f"• Active reflection: Pause at the end of each major section to note a character decision, "
+                f"key idea, or turning point that stood out to you.\n\n"
+                "Use the reading theme buttons above (Light, Sepia, or Dark) and font size controls (A− / A+) "
+                "to tailor this reader for comfortable long sessions. Your progress and notes are saved locally in your browser."
+            ),
+        },
+        {
+            "id": "where-to-read",
+            "label": "Section 3 · Full Edition Access",
+            "heading": "Read the Full Edition",
+            "body": (
+                (
+                    f"{book['title']} by {book['author']} is generally in the public domain, so you can read or download "
+                    "a free full-text edition directly from Project Gutenberg or Open Library using the verified links below."
+                )
+                if is_pd
+                else (
+                    f"To respect copyright, BookWise does not host the full copyrighted text of {book['title']}. "
+                    "Use the verified links below to borrow a legal digital copy on Open Library or preview it on Google Books."
+                )
+            ),
+        },
+    ]
+
+
+@app.route("/read/<int:book_id>")
+def read_book(book_id: int):
+    """Distraction-free BookWise Reader & Reading Companion page."""
+    book = get_book_by_id(book_id)
+    if not book:
+        return (
+            render_template(
+                "error.html",
+                code=404,
+                title="Book Not Found",
+                message="We couldn't find that book on our shelves.",
+            ),
+            404,
+        )
+
+    prefs = _get_session_preferences()
+    is_read = book_id in set(prefs.get("read_books", []))
+    is_public_domain = book["author"] in PUBLIC_DOMAIN_AUTHORS
+    chapters = _build_reader_chapters(book)
+
+    # Also compute rule-based "Read Next" suggestions excluding this book
+    all_books = get_all_books()
+    next_prefs = {
+        **prefs,
+        "genres": [book["genre"]],
+        "read_books": sorted(set(prefs.get("read_books", [])) | {book_id}),
+        "strict_language": False,
+        "language": "Any",
+    }
+    similar_out = generate_recommendations(all_books, next_prefs, sort_by="score", limit=3)
+
+    query = quote_plus(f"{book['title']} {book['author']}")
+    gutenberg_q = quote_plus(book["title"])
+
+    external_links = [
+        {
+            "label": "Borrow / Read on Open Library ↗",
+            "url": f"https://openlibrary.org/search?q={query}",
+            "primary": not is_public_domain,
+        },
+        {
+            "label": "Preview on Google Books ↗",
+            "url": f"https://books.google.com/books?q={query}",
+            "primary": False,
+        },
+    ]
+    if is_public_domain:
+        external_links.insert(
+            0,
+            {
+                "label": "Free Full Text (Project Gutenberg) ↗",
+                "url": f"https://www.gutenberg.org/ebooks/search/?query={gutenberg_q}",
+                "primary": True,
+            },
+        )
+
+    return render_template(
+        "read.html",
+        book=book,
+        chapters=chapters,
+        is_read=is_read,
+        is_public_domain=is_public_domain,
+        external_links=external_links,
+        read_next=similar_out["recommendations"],
+    )
+
+
+@app.route("/read/<int:book_id>/mark-read", methods=["POST"])
+def toggle_mark_read(book_id: int):
+    """Toggle a book in the user's read_books history (Rule R01 exclusion)."""
+    book = get_book_by_id(book_id)
+    if not book:
+        return jsonify({"error": "Book not found."}), 404
+
+    prefs = _get_session_preferences()
+    read_set = set(prefs.get("read_books", []))
+    if book_id in read_set:
+        read_set.remove(book_id)
+        is_read = False
+    else:
+        read_set.add(book_id)
+        is_read = True
+
+    prefs["read_books"] = sorted(read_set)
+    session["user_preferences"] = prefs
+    return jsonify({"book_id": book_id, "is_read": is_read, "read_count": len(read_set)})
 
 
 @app.route("/reset", methods=["POST", "GET"])

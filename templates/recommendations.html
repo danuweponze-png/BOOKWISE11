@@ -201,6 +201,12 @@
                 <span style="width: {{ rec.match_pct }}%"></span>
               </div>
             </div>
+
+            <div class="rec-actions-row">
+              <a href="{{ url_for('read_book', book_id=rec.id) }}" class="btn btn-primary btn-sm rec-read-btn">
+                Read Book →
+              </a>
+            </div>
           </div>
         </div>
 
