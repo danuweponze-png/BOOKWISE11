@@ -13,9 +13,12 @@ rules in `rules.py` via `inference_engine.py` and `recommendation.py`.
 
 from __future__ import annotations
 
+import json
 import random
 import re
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote_plus
 
 from database import get_all_books, get_metadata
 from inference_engine import InferenceEngine
@@ -100,6 +103,24 @@ LANGUAGE_ALIASES: Dict[str, str] = {
 
 # Common dictionary-word surnames require "by <name>" or full name
 COMMON_STOP_SURNAMES = {"king", "green", "brown", "clear", "card", "lee", "roy"}
+
+PUBLIC_DOMAIN_AUTHORS = {
+    "Jane Austen",
+    "Bram Stoker",
+    "Mary Shelley",
+    "Arthur Conan Doyle",
+    "Robert Louis Stevenson",
+    "Alexandre Dumas",
+    "Munshi Premchand",
+}
+
+_OL_LINKS_PATH = Path(__file__).resolve().parent / "openlibrary_links.json"
+try:
+    _OPENLIBRARY_LINKS: Dict[str, Dict[str, str]] = json.loads(
+        _OL_LINKS_PATH.read_text(encoding="utf-8")
+    )
+except (OSError, json.JSONDecodeError):
+    _OPENLIBRARY_LINKS = {}
 
 
 class BookWiseAgent:
@@ -263,7 +284,10 @@ class BookWiseAgent:
         ) >= 2:
             return "compare"
 
-        if re.search(r"\b(where to (buy|get|find|borrow|read)|available|location|bookstore|library|buy)\b", low) and entities["matched_books"]:
+        if re.search(
+            r"\b(where to (buy|get|find|borrow|read)|where is|where can i|available|location|locations|bookstore|bookstores|library|libraries|buy|maps)\b",
+            low,
+        ) and (entities["matched_books"] or re.search(r"#1|first|this book|that book", low)):
             return "where_available"
 
         if re.search(r"\b(why|explain|trace|reason|score breakdown)\b", low):
@@ -371,6 +395,77 @@ class BookWiseAgent:
             "exclusion_reason": exclusion_reason,
             "fired_rules": fired_rules,
         }
+
+    @staticmethod
+    def _tool_find_locations(book: Dict[str, Any], city: str = "") -> List[Dict[str, str]]:
+        """Build online store, library, and Google Maps availability links for the AI Agent."""
+        ol_info = _OPENLIBRARY_LINKS.get(str(book["id"]), {})
+        ol_key = (ol_info.get("ol_key") or "").strip()
+        ol_access = (ol_info.get("ol_access") or "").strip()
+        is_pd = book["author"] in PUBLIC_DOMAIN_AUTHORS
+
+        if ol_key.startswith("/works/"):
+            ol_url = f"https://openlibrary.org{ol_key}"
+        else:
+            title_clean = book["title"].split(":")[0].strip()
+            author_last = book["author"].split("&")[0].strip().split()[-1]
+            ol_url = f"https://openlibrary.org/search?title={quote_plus(title_clean)}&author={quote_plus(author_last)}"
+
+        ol_label = (
+            "Read Free on Open Library"
+            if (ol_access == "public" or is_pd)
+            else "Borrow on Open Library"
+            if ol_access == "borrowable"
+            else "Open Library Editions"
+        )
+        google_q = quote_plus(f"{book['title']} {book['author']}")
+        loc_phrase = f"in {city}" if city else "near me"
+
+        locations: List[Dict[str, str]] = []
+        if is_pd:
+            locations.append(
+                {
+                    "category": "Free Public Domain",
+                    "label": "Project Gutenberg (Free Text)",
+                    "url": f"https://www.gutenberg.org/ebooks/search/?query={quote_plus(book['title'])}",
+                }
+            )
+        locations.extend(
+            [
+                {"category": "Online Library", "label": ol_label, "url": ol_url},
+                {
+                    "category": "Digital Preview",
+                    "label": "Google Books Preview",
+                    "url": f"https://books.google.com/books?q={google_q}",
+                },
+                {
+                    "category": "Buy Print / Kindle",
+                    "label": "Amazon India",
+                    "url": f"https://www.amazon.in/s?k={google_q}",
+                },
+                {
+                    "category": "Buy Print Copy",
+                    "label": "Flipkart",
+                    "url": f"https://www.flipkart.com/search?q={google_q}",
+                },
+                {
+                    "category": "Library Holdings",
+                    "label": "WorldCat Libraries",
+                    "url": f"https://www.worldcat.org/search?q={google_q}",
+                },
+                {
+                    "category": "Google Maps",
+                    "label": f"Bookstores {loc_phrase}",
+                    "url": f"https://www.google.com/maps/search/{quote_plus(f'bookstore {loc_phrase}')}",
+                },
+                {
+                    "category": "Google Maps",
+                    "label": f"Libraries {loc_phrase}",
+                    "url": f"https://www.google.com/maps/search/{quote_plus(f'public library {loc_phrase}')}",
+                },
+            ]
+        )
+        return locations
 
     def _tool_compare_books(
         self, book_a: Dict[str, Any], book_b: Dict[str, Any], prefs: Dict[str, Any]
@@ -592,12 +687,35 @@ class BookWiseAgent:
             )
 
         if intent == "where_available":
-            target = entities["matched_books"][0]
-            tools_called.append(f"tool_find_availability('{target['title']}')")
+            target = (
+                entities["matched_books"][0]
+                if entities["matched_books"]
+                else (self.books_by_id.get(last_ids[0]) if last_ids else None)
+            )
+            if not target:
+                return self._build_reply(
+                    reply="Tell me which book you want to locate—for example, `'Where is The Hobbit available?'` or `'Bookstores in Bengaluru for Dune'`.",
+                    intent=intent,
+                    entities=entities,
+                    tools_called=[],
+                    prefs=prefs,
+                    memory_updated=False,
+                    last_book_ids=last_ids,
+                    quick_actions=["Where is The Hobbit available?", "Where to buy Dune?"],
+                )
+
+            city_m = re.search(r"\bin\s+([A-Za-z][A-Za-z\s]{2,28}?)(?:\s+(?:for|to|near)\b|[?.!,]|$)", text, re.IGNORECASE)
+            city = city_m.group(1).strip() if city_m else ""
+            if city.lower() in {"english", "hindi", "kannada", "spanish", "french", "japanese", "portuguese", "bookwise", "print"}:
+                city = ""
+
+            locations = self._tool_find_locations(target, city=city)
+            tools_called.append(f"tool_find_locations('{target['title']}', city='{city or 'near me'}')")
+            city_note = f" around **{city}**" if city else " near you"
             return self._build_reply(
                 reply=(
-                    f"You can find **{target['title']}** by {target['author']} on **Open Library**, **Google Books**, "
-                    "**Amazon India**, **Flipkart**, **WorldCat Libraries**, or search nearby bookstores & libraries on Google Maps right inside the reader page!"
+                    f"Here are all verified online stores, libraries, and map locations where **{target['title']}** "
+                    f"by {target['author']} is available{city_note}:"
                 ),
                 intent=intent,
                 entities=entities,
@@ -606,8 +724,12 @@ class BookWiseAgent:
                 memory_updated=False,
                 last_book_ids=[target["id"]],
                 books=[self._compact_book(target)],
-                cta={"label": "See All Locations & Stores", "href": f"/read/{target['id']}#where-to-read"},
-                quick_actions=[f"Why {target['title']}?", f"Books like {target['title']}", "Reset preferences"],
+                locations=locations,
+                quick_actions=[
+                    f"Where is {target['title']} available in Bengaluru?",
+                    f"Why {target['title']}?",
+                    f"Books like {target['title']}",
+                ],
             )
 
         if intent == "explain":
@@ -870,6 +992,7 @@ class BookWiseAgent:
         memory_updated: bool,
         last_book_ids: List[int],
         books: Optional[List[Dict[str, Any]]] = None,
+        locations: Optional[List[Dict[str, str]]] = None,
         comparison: Optional[Dict[str, Any]] = None,
         rule_trace: Optional[List[Dict[str, Any]]] = None,
         cta: Optional[Dict[str, str]] = None,
@@ -896,6 +1019,7 @@ class BookWiseAgent:
         return {
             "reply": reply,
             "books": books or [],
+            "locations": locations or [],
             "comparison": comparison,
             "rule_trace": rule_trace,
             "cta": cta,

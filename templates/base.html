@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='13') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='14') }}" />
 </head>
 <body>
   <header class="site-header" id="siteHeader">
@@ -160,7 +160,7 @@
       <button type="button" class="agent-chip" data-agent-prompt="English fantasy by Tolkien rated above 4.0">Fantasy by Tolkien</button>
       <button type="button" class="agent-chip" data-agent-prompt="Hindi or Kannada classics">Hindi / Kannada classics</button>
       <button type="button" class="agent-chip" data-agent-prompt="Compare Dune and Project Hail Mary">Compare 2 books</button>
-      <button type="button" class="agent-chip" data-agent-prompt="Surprise me with a book">Surprise me</button>
+      <button type="button" class="agent-chip" data-agent-prompt="Where is The Hobbit available?">Book locations</button>
     </div>
 
     <form class="agent-input-bar" id="agentForm">
@@ -174,7 +174,7 @@
     </form>
   </aside>
 
-  <script src="{{ url_for('static', filename='js/script.js', v='13') }}"></script>
+  <script src="{{ url_for('static', filename='js/script.js', v='14') }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

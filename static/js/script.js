@@ -669,9 +669,24 @@ function initAgentDrawer() {
                 ? `<div class="agent-score-pill">${escapeHtml(b.score)} pts${b.match_pct != null ? ` · ${escapeHtml(b.match_pct)}%` : ""}</div>`
                 : ""
             }
-            <div><a class="agent-read-link" href="/read/${encodeURIComponent(b.id)}">Read Book →</a></div>
+            <div>
+              <a class="agent-read-link" href="/read/${encodeURIComponent(b.id)}">Read Book →</a>
+              <button type="button" class="agent-loc-btn" data-agent-prompt="Where is ${escapeHtml(b.title)} available?">Locations</button>
+            </div>
           </div>
         </div>`
+        )
+        .join("")}</div>`;
+    }
+
+    if (data.locations && data.locations.length) {
+      html += `<div class="agent-loc-grid">${data.locations
+        .map(
+          (loc) => `
+        <a class="agent-loc-card" href="${escapeHtml(loc.url)}" target="_blank" rel="noopener noreferrer">
+          <span class="agent-loc-cat">${escapeHtml(loc.category)}</span>
+          <strong>${escapeHtml(loc.label)} ↗</strong>
+        </a>`
         )
         .join("")}</div>`;
     }
@@ -818,6 +833,14 @@ function initAgentDrawer() {
   }
   suggestionsEl?.addEventListener("click", handleChipClick);
   messagesEl.addEventListener("click", handleChipClick);
+
+  // Allow page buttons (e.g., Reader "Open Locations in AI Agent") to launch drawer & query
+  document.addEventListener("click", (e) => {
+    const trigger = e.target.closest("[data-agent-open-prompt]");
+    if (!trigger) return;
+    if (drawer.hidden) toggleDrawer(true);
+    sendMessage(trigger.dataset.agentOpenPrompt);
+  });
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !drawer.hidden) toggleDrawer(false);

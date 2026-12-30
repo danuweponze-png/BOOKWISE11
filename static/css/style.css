@@ -2819,6 +2819,51 @@ h1, h2, h3, h4 {
 }
 .agent-read-link:hover { color: var(--brand); text-decoration: underline; }
 
+.agent-loc-btn {
+  margin-left: 8px;
+  border: none;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.agent-loc-btn:hover { background: var(--brand); color: #fff; }
+
+.agent-loc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.agent-loc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.74rem;
+  transition: border-color 0.16s, background 0.16s;
+}
+.agent-loc-card:hover {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.agent-loc-cat {
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent-hover);
+}
+.agent-loc-card strong { font-size: 0.76rem; color: var(--brand); line-height: 1.25; }
+
 .rec-actions-row {
   display: flex;
   align-items: center;
