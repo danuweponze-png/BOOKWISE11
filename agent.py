@@ -263,6 +263,9 @@ class BookWiseAgent:
         ) >= 2:
             return "compare"
 
+        if re.search(r"\b(where to (buy|get|find|borrow|read)|available|location|bookstore|library|buy)\b", low) and entities["matched_books"]:
+            return "where_available"
+
         if re.search(r"\b(why|explain|trace|reason|score breakdown)\b", low):
             return "explain"
 
@@ -586,6 +589,25 @@ class BookWiseAgent:
                 last_book_ids=[book_a["id"], book_b["id"]],
                 comparison=comp,
                 quick_actions=[f"I've read {book_a['title']}", f"Books like {book_b['title']}", "Reset preferences"],
+            )
+
+        if intent == "where_available":
+            target = entities["matched_books"][0]
+            tools_called.append(f"tool_find_availability('{target['title']}')")
+            return self._build_reply(
+                reply=(
+                    f"You can find **{target['title']}** by {target['author']} on **Open Library**, **Google Books**, "
+                    "**Amazon India**, **Flipkart**, **WorldCat Libraries**, or search nearby bookstores & libraries on Google Maps right inside the reader page!"
+                ),
+                intent=intent,
+                entities=entities,
+                tools_called=tools_called,
+                prefs=prefs,
+                memory_updated=False,
+                last_book_ids=[target["id"]],
+                books=[self._compact_book(target)],
+                cta={"label": "See All Locations & Stores", "href": f"/read/{target['id']}#where-to-read"},
+                quick_actions=[f"Why {target['title']}?", f"Books like {target['title']}", "Reset preferences"],
             )
 
         if intent == "explain":

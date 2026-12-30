@@ -88,18 +88,54 @@
           {% endfor %}
 
           {% if ch.id == 'where-to-read' %}
-          <div class="reader-ext-links">
+          <div class="availability-grid">
             {% for link in external_links %}
             <a
               href="{{ link.url }}"
               target="_blank"
               rel="noopener noreferrer"
-              class="btn {% if link.primary %}btn-primary{% else %}btn-outline{% endif %} btn-lg"
+              class="availability-card {% if link.primary %}avail-primary{% endif %}"
             >
-              {{ link.label }}
+              <span class="avail-cat">{{ link.category }}</span>
+              <strong>{{ link.label }}</strong>
+              <small>{{ link.note }}</small>
             </a>
             {% endfor %}
           </div>
+
+          <!-- Nearby Bookstore & Library Locator (Google Maps) -->
+          <div class="nearby-finder-box">
+            <h3>Find Nearby Bookstores &amp; Libraries</h3>
+            <p>Enter your city or area to locate physical copies near you on Google Maps (e.g., Bengaluru, Mysuru, Mumbai, Delhi).</p>
+            <div class="nearby-input-row">
+              <input
+                type="text"
+                id="readerCityInput"
+                class="text-input"
+                placeholder="Enter city or area (default: near me)"
+                aria-label="Enter your city or area"
+              />
+              <a
+                href="https://www.google.com/maps/search/bookstore+near+me"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn btn-primary btn-sm"
+                id="mapsBookstoreLink"
+              >
+                Bookstores on Maps ↗
+              </a>
+              <a
+                href="https://www.google.com/maps/search/public+library+near+me"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn btn-outline btn-sm"
+                id="mapsLibraryLink"
+              >
+                Libraries on Maps ↗
+              </a>
+            </div>
+          </div>
+
           <p class="reader-access-hint">
             <strong>Status:</strong> {{ access_badge }}.
             If a new tab is blocked by your browser, right-click the button and choose <em>Open link in new tab</em>, or

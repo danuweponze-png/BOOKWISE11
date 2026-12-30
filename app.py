@@ -222,7 +222,7 @@ except (OSError, json.JSONDecodeError):
 
 
 def _build_external_links(book: Dict[str, Any], is_public_domain: bool) -> tuple[List[Dict[str, Any]], str]:
-    """Return direct, verified external reading/borrowing links and an access label."""
+    """Return direct verified reading, borrowing, bookstore, and library links."""
     ol_info = OPENLIBRARY_LINKS.get(str(book["id"]), {})
     ol_key = (ol_info.get("ol_key") or "").strip()
     ol_access = (ol_info.get("ol_access") or "").strip()
@@ -254,12 +254,40 @@ def _build_external_links(book: Dict[str, Any], is_public_domain: bool) -> tuple
             "url": ol_url,
             "primary": not is_public_domain,
             "kind": "openlibrary",
+            "category": "Online Borrowing & Reading",
+            "note": access_badge,
         },
         {
             "label": "Preview on Google Books ↗",
             "url": f"https://books.google.com/books?q={google_q}",
             "primary": False,
             "kind": "googlebooks",
+            "category": "Online Preview",
+            "note": "Digital preview & edition details",
+        },
+        {
+            "label": "Amazon India ↗",
+            "url": f"https://www.amazon.in/s?k={google_q}",
+            "primary": False,
+            "kind": "amazon",
+            "category": "Buy Print / Kindle",
+            "note": "Paperback, hardcover & eBook",
+        },
+        {
+            "label": "Flipkart ↗",
+            "url": f"https://www.flipkart.com/search?q={google_q}",
+            "primary": False,
+            "kind": "flipkart",
+            "category": "Buy Print Copy",
+            "note": "Delivery across India",
+        },
+        {
+            "label": "WorldCat Libraries ↗",
+            "url": f"https://www.worldcat.org/search?q={google_q}",
+            "primary": False,
+            "kind": "worldcat",
+            "category": "Physical Libraries",
+            "note": "Find libraries holding this book",
         },
     ]
     if is_public_domain:
@@ -270,6 +298,8 @@ def _build_external_links(book: Dict[str, Any], is_public_domain: bool) -> tuple
                 "url": f"https://www.gutenberg.org/ebooks/search/?query={quote_plus(book['title'])}",
                 "primary": True,
                 "kind": "gutenberg",
+                "category": "Free Public Domain",
+                "note": "Instant free download / online read",
             },
         )
     return links, access_badge

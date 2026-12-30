@@ -2826,7 +2826,91 @@ h1, h2, h3, h4 {
   margin-top: 10px;
 }
 
-.rec-read-btn { width: 100%; }
+.rec-read-btn { flex: 1; }
+.rec-locate-btn { white-space: nowrap; }
+
+/* ---------- Book Availability Grid & Nearby Locator ---------- */
+
+.availability-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin: 22px 0;
+}
+
+.availability-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 15px 16px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.availability-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--brand);
+  box-shadow: var(--shadow-sm);
+}
+
+.availability-card.avail-primary {
+  background: linear-gradient(135deg, var(--brand) 0%, #23614e 100%);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.avail-cat {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent-hover);
+}
+.availability-card.avail-primary .avail-cat { color: #f0cf99; }
+
+.availability-card strong { font-size: 0.96rem; line-height: 1.25; }
+.availability-card small { font-size: 0.78rem; color: var(--ink-muted); }
+.availability-card.avail-primary small { color: rgba(255, 255, 255, 0.8); }
+
+.reader-shell[data-theme="dark"] .availability-card:not(.avail-primary),
+.reader-shell[data-theme="dark"] .nearby-finder-box {
+  background: #25302c;
+  border-color: #364540;
+  color: #e8e3d9;
+}
+
+.nearby-finder-box {
+  background: var(--brand-soft);
+  border: 1px solid rgba(27, 77, 62, 0.25);
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+
+.nearby-finder-box h3 { font-size: 1.12rem; margin: 0 0 4px; color: var(--brand); }
+.reader-shell[data-theme="dark"] .nearby-finder-box h3 { color: #8ad6bc; }
+.nearby-finder-box p { margin: 0 0 12px; font-size: 0.86rem; color: var(--ink-secondary); }
+.reader-shell[data-theme="dark"] .nearby-finder-box p { color: #c7d1cd; }
+
+.nearby-input-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.nearby-input-row .text-input {
+  flex: 1;
+  min-width: 190px;
+  background: var(--surface);
+}
+
+@media (max-width: 640px) {
+  .availability-grid { grid-template-columns: 1fr; }
+}
 
 /* ---------- Distraction-Free Book Reader (/read/<id>) ---------- */
 

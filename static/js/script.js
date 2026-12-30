@@ -892,6 +892,12 @@ function initBookReader() {
     if (!Number.isNaN(savedIdx) && savedIdx >= 0 && savedIdx < chapters.length) showChapter(savedIdx);
   } catch {}
 
+  // Jump straight to "Where This Book Is Available" if #where-to-read hash is set
+  if (window.location.hash === "#where-to-read") {
+    const idx = chapters.findIndex((c) => c.dataset.chapter === "where-to-read");
+    if (idx >= 0) showChapter(idx);
+  }
+
   tocBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
       const idx = chapters.findIndex((c) => c.dataset.chapter === btn.dataset.chapterTarget);
@@ -962,4 +968,31 @@ function initBookReader() {
       }
     });
   });
+
+  // Nearby Bookstores & Libraries locator (persists city in localStorage)
+  const cityInput = document.getElementById("readerCityInput");
+  const mapsBookstore = document.getElementById("mapsBookstoreLink");
+  const mapsLibrary = document.getElementById("mapsLibraryLink");
+  const cityKey = "bookwise_user_city";
+
+  function updateMapLinks() {
+    const city = (cityInput?.value || "").trim();
+    const loc = city ? `in ${city}` : "near me";
+    if (mapsBookstore) {
+      mapsBookstore.href = `https://www.google.com/maps/search/${encodeURIComponent(`bookstore ${loc}`)}`;
+    }
+    if (mapsLibrary) {
+      mapsLibrary.href = `https://www.google.com/maps/search/${encodeURIComponent(`public library ${loc}`)}`;
+    }
+    try {
+      if (city) localStorage.setItem(cityKey, city);
+      else localStorage.removeItem(cityKey);
+    } catch {}
+  }
+
+  if (cityInput) {
+    try { cityInput.value = localStorage.getItem(cityKey) || ""; } catch {}
+    updateMapLinks();
+    cityInput.addEventListener("input", updateMapLinks);
+  }
 }
