@@ -679,6 +679,28 @@ function initAgentDrawer() {
         .join("")}</div>`;
     }
 
+    if (data.map_data && data.map_data.embed_url) {
+      const m = data.map_data;
+      html += `<div class="agent-map-card" data-map-card>
+        <div class="agent-map-head">
+          <strong data-map-city>Map: ${escapeHtml(m.city)}</strong>
+          <button type="button" class="agent-gps-btn" data-use-gps>◎ Use My Location</button>
+        </div>
+        <iframe
+          class="agent-map-frame"
+          data-map-frame
+          src="${escapeHtml(m.embed_url)}"
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+          title="BookWise AI Agent Map — ${escapeHtml(m.city)}"
+        ></iframe>
+        <div class="agent-map-actions">
+          <a href="${escapeHtml(m.maps_bookstore_url)}" data-map-bookstore target="_blank" rel="noopener noreferrer">Bookstores ↗</a>
+          <a href="${escapeHtml(m.maps_library_url)}" data-map-library target="_blank" rel="noopener noreferrer">Libraries ↗</a>
+        </div>
+      </div>`;
+    }
+
     if (data.locations && data.locations.length) {
       html += `<div class="agent-loc-grid">${data.locations
         .map(
@@ -833,6 +855,41 @@ function initAgentDrawer() {
   }
   suggestionsEl?.addEventListener("click", handleChipClick);
   messagesEl.addEventListener("click", handleChipClick);
+
+  // Live GPS centering for the in-agent embedded map
+  messagesEl.addEventListener("click", (e) => {
+    const gpsBtn = e.target.closest("[data-use-gps]");
+    if (!gpsBtn) return;
+    const card = gpsBtn.closest("[data-map-card]");
+    const frame = card?.querySelector("[data-map-frame]");
+    const cityLabel = card?.querySelector("[data-map-city]");
+    const bsLink = card?.querySelector("[data-map-bookstore]");
+    const libLink = card?.querySelector("[data-map-library]");
+    if (!navigator.geolocation) {
+      gpsBtn.textContent = "GPS unavailable";
+      return;
+    }
+    gpsBtn.textContent = "Locating…";
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        const d = 0.03;
+        const bbox = `${(lon - d).toFixed(4)},${(lat - d).toFixed(4)},${(lon + d).toFixed(4)},${(lat + d).toFixed(4)}`;
+        if (frame) {
+          frame.src = `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(bbox)}&layer=mapnik&marker=${lat.toFixed(4)},${lon.toFixed(4)}`;
+        }
+        if (cityLabel) cityLabel.textContent = "Map: Your Location";
+        if (bsLink) bsLink.href = `https://www.google.com/maps/search/bookstore/@${lat.toFixed(4)},${lon.toFixed(4)},14z`;
+        if (libLink) libLink.href = `https://www.google.com/maps/search/public+library/@${lat.toFixed(4)},${lon.toFixed(4)},14z`;
+        gpsBtn.textContent = "✓ Located";
+      },
+      () => {
+        gpsBtn.textContent = "Allow location";
+      },
+      { timeout: 8000 }
+    );
+  });
 
   // Allow page buttons (e.g., Reader "Open Locations in AI Agent") to launch drawer & query
   document.addEventListener("click", (e) => {

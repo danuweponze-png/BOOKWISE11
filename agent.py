@@ -122,6 +122,42 @@ try:
 except (OSError, json.JSONDecodeError):
     _OPENLIBRARY_LINKS = {}
 
+# Built-in city coordinates for instant offline-safe embedded OpenStreetMap inside AI Agent
+CITY_COORDS: Dict[str, Tuple[str, float, float]] = {
+    "bengaluru": ("Bengaluru", 12.9716, 77.5946),
+    "bangalore": ("Bengaluru", 12.9716, 77.5946),
+    "mysuru": ("Mysuru", 12.2958, 76.6394),
+    "mysore": ("Mysuru", 12.2958, 76.6394),
+    "mangaluru": ("Mangaluru", 12.9141, 74.8560),
+    "mangalore": ("Mangaluru", 12.9141, 74.8560),
+    "hubballi": ("Hubballi", 15.3647, 75.1240),
+    "hubli": ("Hubballi", 15.3647, 75.1240),
+    "dharwad": ("Dharwad", 15.4589, 75.0078),
+    "belagavi": ("Belagavi", 15.8497, 74.4977),
+    "belgaum": ("Belagavi", 15.8497, 74.4977),
+    "shivamogga": ("Shivamogga", 13.9299, 75.5681),
+    "shimoga": ("Shivamogga", 13.9299, 75.5681),
+    "tumakuru": ("Tumakuru", 13.3379, 77.1173),
+    "tumkur": ("Tumakuru", 13.3379, 77.1173),
+    "davanagere": ("Davanagere", 14.4644, 75.9218),
+    "udupi": ("Udupi", 13.3409, 74.7421),
+    "manipal": ("Manipal", 13.3525, 74.7868),
+    "hassan": ("Hassan", 13.0033, 76.1004),
+    "mumbai": ("Mumbai", 19.0760, 72.8777),
+    "delhi": ("Delhi", 28.6139, 77.2090),
+    "new delhi": ("New Delhi", 28.6139, 77.2090),
+    "hyderabad": ("Hyderabad", 17.3850, 78.4867),
+    "chennai": ("Chennai", 13.0827, 80.2707),
+    "pune": ("Pune", 18.5204, 73.8567),
+    "kolkata": ("Kolkata", 22.5726, 88.3639),
+    "ahmedabad": ("Ahmedabad", 23.0225, 72.5714),
+    "jaipur": ("Jaipur", 26.9124, 75.7873),
+    "kochi": ("Kochi", 9.9312, 76.2673),
+    "coimbatore": ("Coimbatore", 11.0168, 76.9558),
+    "london": ("London", 51.5074, -0.1278),
+    "new york": ("New York", 40.7128, -74.0060),
+}
+
 
 class BookWiseAgent:
     """Rule-based conversational AI agent orchestrating BookWise's tools."""
@@ -285,9 +321,9 @@ class BookWiseAgent:
             return "compare"
 
         if re.search(
-            r"\b(where to (buy|get|find|borrow|read)|where is|where can i|available|location|locations|bookstore|bookstores|library|libraries|buy|maps)\b",
+            r"\b(where to (buy|get|find|borrow|read)|where is|where can i|available|location|locations|bookstore|bookstores|library|libraries|buy|maps?)\b",
             low,
-        ) and (entities["matched_books"] or re.search(r"#1|first|this book|that book", low)):
+        ):
             return "where_available"
 
         if re.search(r"\b(why|explain|trace|reason|score breakdown)\b", low):
@@ -466,6 +502,29 @@ class BookWiseAgent:
             ]
         )
         return locations
+
+    @staticmethod
+    def _build_map_data(city: str = "") -> Dict[str, Any]:
+        """Build an embedded OpenStreetMap payload rendered strictly inside the AI Agent."""
+        key = (city or "").strip().lower()
+        display_city, lat, lon = CITY_COORDS.get(key, ("Bengaluru", 12.9716, 77.5946))
+        if city and key not in CITY_COORDS:
+            display_city = city.title()
+        delta = 0.045
+        bbox = f"{lon - delta:.4f},{lat - delta:.4f},{lon + delta:.4f},{lat + delta:.4f}"
+        embed_url = (
+            f"https://www.openstreetmap.org/export/embed.html"
+            f"?bbox={quote_plus(bbox)}&layer=mapnik&marker={lat:.4f},{lon:.4f}"
+        )
+        loc_phrase = f"in {display_city}" if city else "near me"
+        return {
+            "city": display_city,
+            "lat": lat,
+            "lon": lon,
+            "embed_url": embed_url,
+            "maps_bookstore_url": f"https://www.google.com/maps/search/{quote_plus(f'bookstore {loc_phrase}')}",
+            "maps_library_url": f"https://www.google.com/maps/search/{quote_plus(f'public library {loc_phrase}')}",
+        }
 
     def _tool_compare_books(
         self, book_a: Dict[str, Any], book_b: Dict[str, Any], prefs: Dict[str, Any]
@@ -692,30 +751,54 @@ class BookWiseAgent:
                 if entities["matched_books"]
                 else (self.books_by_id.get(last_ids[0]) if last_ids else None)
             )
+
+            # Detect known city name anywhere in text, or "in <City>"
+            city = ""
+            low_text = text.lower()
+            for ck, (display, _, _) in sorted(CITY_COORDS.items(), key=lambda x: -len(x[0])):
+                if re.search(rf"(?<![a-z]){re.escape(ck)}(?![a-z])", low_text):
+                    city = display
+                    break
+            if not city:
+                city_m = re.search(
+                    r"\bin\s+([A-Za-z][A-Za-z\s]{2,28}?)(?:\s+(?:for|to|near)\b|[?.!,]|$)",
+                    text,
+                    re.IGNORECASE,
+                )
+                cand = city_m.group(1).strip() if city_m else ""
+                if cand.lower() not in {"english", "hindi", "kannada", "spanish", "french", "japanese", "portuguese", "bookwise", "print", "agent", "the"}:
+                    city = cand
+
+            map_data = self._build_map_data(city)
+
             if not target:
+                tools_called.append(f"tool_open_agent_map(city='{map_data['city']}')")
                 return self._build_reply(
-                    reply="Tell me which book you want to locate—for example, `'Where is The Hobbit available?'` or `'Bookstores in Bengaluru for Dune'`.",
+                    reply=(
+                        f"Here's the interactive **in-agent map** centered on **{map_data['city']}**. "
+                        "Tap **Use My Location** to center on your real GPS position, or ask `'Where is The Hobbit available?'` to also list store & library links!"
+                    ),
                     intent=intent,
                     entities=entities,
-                    tools_called=[],
+                    tools_called=tools_called,
                     prefs=prefs,
                     memory_updated=False,
                     last_book_ids=last_ids,
-                    quick_actions=["Where is The Hobbit available?", "Where to buy Dune?"],
+                    map_data=map_data,
+                    quick_actions=[
+                        "Where is The Hobbit available?",
+                        "Bookstores in Mysuru",
+                        "Libraries in Mumbai",
+                    ],
                 )
 
-            city_m = re.search(r"\bin\s+([A-Za-z][A-Za-z\s]{2,28}?)(?:\s+(?:for|to|near)\b|[?.!,]|$)", text, re.IGNORECASE)
-            city = city_m.group(1).strip() if city_m else ""
-            if city.lower() in {"english", "hindi", "kannada", "spanish", "french", "japanese", "portuguese", "bookwise", "print"}:
-                city = ""
-
             locations = self._tool_find_locations(target, city=city)
-            tools_called.append(f"tool_find_locations('{target['title']}', city='{city or 'near me'}')")
-            city_note = f" around **{city}**" if city else " near you"
+            tools_called.append(f"tool_find_locations('{target['title']}', city='{map_data['city']}')")
+            tools_called.append(f"tool_open_agent_map(city='{map_data['city']}')")
             return self._build_reply(
                 reply=(
-                    f"Here are all verified online stores, libraries, and map locations where **{target['title']}** "
-                    f"by {target['author']} is available{city_note}:"
+                    f"Here's the **in-agent map** ({map_data['city']}) and all verified locations where "
+                    f"**{target['title']}** by {target['author']} is available:"
                 ),
                 intent=intent,
                 entities=entities,
@@ -725,8 +808,9 @@ class BookWiseAgent:
                 last_book_ids=[target["id"]],
                 books=[self._compact_book(target)],
                 locations=locations,
+                map_data=map_data,
                 quick_actions=[
-                    f"Where is {target['title']} available in Bengaluru?",
+                    f"Map of {target['title']} in Mysuru",
                     f"Why {target['title']}?",
                     f"Books like {target['title']}",
                 ],
@@ -993,6 +1077,7 @@ class BookWiseAgent:
         last_book_ids: List[int],
         books: Optional[List[Dict[str, Any]]] = None,
         locations: Optional[List[Dict[str, str]]] = None,
+        map_data: Optional[Dict[str, Any]] = None,
         comparison: Optional[Dict[str, Any]] = None,
         rule_trace: Optional[List[Dict[str, Any]]] = None,
         cta: Optional[Dict[str, str]] = None,
@@ -1020,6 +1105,7 @@ class BookWiseAgent:
             "reply": reply,
             "books": books or [],
             "locations": locations or [],
+            "map_data": map_data,
             "comparison": comparison,
             "rule_trace": rule_trace,
             "cta": cta,
