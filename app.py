@@ -19,6 +19,7 @@ from flask import (
     url_for,
 )
 
+from agent import BookWiseAgent
 from database import (
     get_all_books,
     get_book_by_id,
@@ -392,6 +393,59 @@ def api_simulate():
             "steps": steps,
         }
     )
+
+
+# ---------------------------------------------------------------------------
+# Rule-Based AI Book Advisor Agent API Endpoints
+# ---------------------------------------------------------------------------
+
+@app.route("/api/agent", methods=["POST"])
+def api_agent():
+    """Run one turn of the local BookWise AI Advisor agent."""
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Invalid JSON object payload."}), 400
+
+    message = str(payload.get("message", "") or "").strip()
+    if len(message) > 500:
+        return jsonify({"error": "Message is too long (max 500 characters)."}), 400
+
+    current_prefs = _get_session_preferences()
+    last_book_ids = session.get("agent_last_book_ids", [])
+
+    agent = BookWiseAgent()
+    result = agent.handle_message(
+        message=message,
+        current_prefs=current_prefs,
+        last_book_ids=last_book_ids,
+    )
+
+    if result["agent_trace"]["memory_updated"]:
+        session["user_preferences"] = result["preferences"]
+    session["agent_last_book_ids"] = result["last_book_ids"]
+
+    history = session.get("agent_history", [])
+    if message:
+        history.append({"role": "user", "text": message})
+    history.append(
+        {
+            "role": "agent",
+            "text": result["reply"],
+            "intent": result["agent_trace"]["intent"],
+            "tools_called": result["agent_trace"]["tools_called"],
+        }
+    )
+    session["agent_history"] = history[-16:]
+
+    return jsonify(result)
+
+
+@app.route("/api/agent/clear", methods=["POST"])
+def api_agent_clear():
+    """Clear the agent conversation transcript (keeps saved book prefs)."""
+    session.pop("agent_history", None)
+    session.pop("agent_last_book_ids", None)
+    return jsonify({"status": "cleared"})
 
 
 # ---------------------------------------------------------------------------

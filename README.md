@@ -11,7 +11,8 @@
 - **Live Rule Evaluation Simulator** — Interactive lab on the **How It Works** page allowing users to test any book against custom preferences and watch each rule fire, exclude, match, or skip in real time.
 - **Rich Multilingual Catalog** — Auto-initialized SQLite database (`database/books.db`) pre-seeded with **70+ real books** spanning all **11 genres** and multiple languages (**English**, **Hindi**, **Kannada**, **Spanish**, **French**, **Japanese**, **Portuguese**).
 - **Offline Editorial SVG Covers** — Bespoke typographic SVG book covers generated locally in `static/images/` during initialization (zero broken external image URLs).
-- **Modern Bookstore UI/UX** — Responsive editorial layout with sticky navigation, interactive preference builder with live sidebar summary, searchable author & read-book checklists, instant search/filter/sort controls, random **Surprise Me** book discovery modal, and smooth scroll-reveal animations.
+- **Local Rule-Based AI Book Advisor Agent (`agent.py`)** — Floating conversational assistant on every page (zero external APIs / zero ML) with multi-turn follow-ups (`"Why #1?"`), read-book exclusions (`"I read Dune"`), negated genres (`"not fantasy"`), page limits (`"under 300 pages"`), dual-language queries (`"Hindi or Kannada classics"`), side-by-side book comparisons, and expandable **Agent Reasoning Traces**.
+- **Modern Bookstore UI/UX** — Responsive editorial layout with sticky navigation, interactive preference builder with live summary, searchable author & read-book checklists, instant search/filter/sort controls, random **Surprise Me** book discovery modal, and smooth scroll-reveal animations.
 
 ---
 
@@ -83,3 +84,5 @@ Open your browser at: **http://127.0.0.1:5000/**
 - `GET /api/random` — Random book discovery (automatically excludes already-read books)
 - `POST /api/recommendations` — Run the inference engine via JSON and receive ranked results + telemetry
 - `POST /api/simulate` — Evaluate every production rule step-by-step for one book and preference profile
+- `POST /api/agent` — Conversational local rule-based AI Book Advisor endpoint
+- `POST /api/agent/clear` — Clear the agent chat history

@@ -18,6 +18,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initPreferencesPage();
   initRecommendationsPage();
   initRuleSimulator();
+  initAgentDrawer();
 });
 
 function escapeHtml(str) {
@@ -616,4 +617,204 @@ function initRuleSimulator() {
 
   // Auto-run once on load so the lab feels immediately alive
   runSimulation();
+}
+
+/* ---------- BookWise Local AI Book Advisor Agent ---------- */
+function initAgentDrawer() {
+  const fab = document.getElementById("agentFab");
+  const drawer = document.getElementById("agentDrawer");
+  const closeBtn = document.getElementById("agentCloseBtn");
+  const clearBtn = document.getElementById("agentClearBtn");
+  const messagesEl = document.getElementById("agentMessages");
+  const suggestionsEl = document.getElementById("agentSuggestions");
+  const form = document.getElementById("agentForm");
+  const input = document.getElementById("agentInput");
+  const sendBtn = document.getElementById("agentSendBtn");
+
+  if (!fab || !drawer || !messagesEl || !form) return;
+
+  function formatInlineBold(text) {
+    return escapeHtml(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  }
+
+  function appendUserMessage(text) {
+    const wrap = document.createElement("div");
+    wrap.className = "agent-msg user";
+    wrap.innerHTML = `<div class="agent-bubble">${escapeHtml(text)}</div>`;
+    messagesEl.appendChild(wrap);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function appendAgentMessage(data) {
+    const wrap = document.createElement("div");
+    wrap.className = "agent-msg bot";
+
+    let html = `<div class="agent-bubble">${formatInlineBold(data.reply || "")}</div>`;
+
+    if (data.books && data.books.length) {
+      html += `<div class="agent-book-list">${data.books
+        .map(
+          (b) => `
+        <div class="agent-book-card">
+          <img src="${escapeHtml(b.cover_image)}" alt="${escapeHtml(b.title)}" />
+          <div>
+            <strong>${escapeHtml(b.title)}</strong>
+            <span>${escapeHtml(b.author)} · ${escapeHtml(b.genre)} · ${escapeHtml(b.language)} · ★ ${Number(b.rating).toFixed(1)}</span>
+            ${
+              b.score != null
+                ? `<div class="agent-score-pill">${escapeHtml(b.score)} pts${b.match_pct != null ? ` · ${escapeHtml(b.match_pct)}%` : ""}</div>`
+                : ""
+            }
+          </div>
+        </div>`
+        )
+        .join("")}</div>`;
+    }
+
+    if (data.comparison) {
+      const { a, b } = data.comparison;
+      html += `<div class="agent-comp-grid">
+        <div class="agent-comp-col">
+          <strong>${escapeHtml(a.title)}</strong>
+          <div>${escapeHtml(a.author)}</div>
+          <div>${escapeHtml(a.genre)} · ${escapeHtml(a.language)}</div>
+          <div>★ ${Number(a.rating).toFixed(1)} · ${escapeHtml(a.pages || "?")} pp.</div>
+          <div><b>${escapeHtml(a.score)} pts</b> (${escapeHtml(a.fired_count)} rules)</div>
+        </div>
+        <div class="agent-comp-col">
+          <strong>${escapeHtml(b.title)}</strong>
+          <div>${escapeHtml(b.author)}</div>
+          <div>${escapeHtml(b.genre)} · ${escapeHtml(b.language)}</div>
+          <div>★ ${Number(b.rating).toFixed(1)} · ${escapeHtml(b.pages || "?")} pp.</div>
+          <div><b>${escapeHtml(b.score)} pts</b> (${escapeHtml(b.fired_count)} rules)</div>
+        </div>
+      </div>`;
+    }
+
+    if (data.rule_trace && data.rule_trace.length) {
+      html += `<div class="agent-rule-list">${data.rule_trace
+        .map(
+          (r) => `
+        <div class="agent-rule-row">
+          <span class="rule-id-badge">${escapeHtml(r.rule_id)}</span>
+          <span>${escapeHtml(r.explanation)}</span>
+          <strong>${r.excluded ? "EXCL" : r.score_delta > 0 ? `+${r.score_delta}` : "PASS"}</strong>
+        </div>`
+        )
+        .join("")}</div>`;
+    }
+
+    if (data.cta && data.cta.href) {
+      html += `<a class="agent-cta-link" href="${escapeHtml(data.cta.href)}">${escapeHtml(data.cta.label)} →</a>`;
+    }
+
+    if (data.agent_trace) {
+      const t = data.agent_trace;
+      html += `<details class="agent-trace">
+        <summary>Agent Reasoning Trace (${escapeHtml(t.intent)})</summary>
+        <div class="agent-trace-body">
+          <div><b>intent:</b> ${escapeHtml(t.intent)}</div>
+          <div><b>facts:</b> ${t.extracted_facts?.length ? escapeHtml(t.extracted_facts.join("; ")) : "none"}</div>
+          <div><b>tools:</b> ${t.tools_called?.length ? escapeHtml(t.tools_called.join(" → ")) : "none"}</div>
+          <div><b>memory_updated:</b> ${t.memory_updated ? "true" : "false"}</div>
+        </div>
+      </details>`;
+    }
+
+    if (data.quick_actions && data.quick_actions.length) {
+      html += `<div class="agent-quick-row">${data.quick_actions
+        .map(
+          (q) =>
+            `<button type="button" class="agent-chip" data-agent-prompt="${escapeHtml(q)}">${escapeHtml(q)}</button>`
+        )
+        .join("")}</div>`;
+    }
+
+    wrap.innerHTML = html;
+    messagesEl.appendChild(wrap);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function showWelcome() {
+    messagesEl.innerHTML = "";
+    appendAgentMessage({
+      reply:
+        "Hi! I'm the **BookWise AI Agent**—a local, rule-based book advisor powered by our 14 IF-THEN production rules (zero external APIs). Ask me to recommend books, exclude read titles, explain a score, or compare two books!",
+      agent_trace: {
+        intent: "ready",
+        extracted_facts: [],
+        tools_called: ["agent_initialized(rules=14, books=80)"],
+        memory_updated: false,
+      },
+    });
+  }
+
+  function toggleDrawer(open) {
+    drawer.hidden = !open;
+    drawer.setAttribute("aria-hidden", open ? "false" : "true");
+    fab.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open && !messagesEl.children.length) showWelcome();
+    if (open) setTimeout(() => input.focus(), 80);
+  }
+
+  async function sendMessage(text) {
+    const msg = (text || "").trim();
+    if (!msg) return;
+    appendUserMessage(msg);
+    input.value = "";
+    sendBtn.disabled = true;
+
+    const thinking = document.createElement("div");
+    thinking.className = "agent-msg bot";
+    thinking.innerHTML = `<div class="agent-bubble" style="color:var(--ink-muted)">Reasoning with IF-THEN rules…</div>`;
+    messagesEl.appendChild(thinking);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+
+    try {
+      const res = await fetch("/api/agent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: msg }),
+      });
+      const data = await res.json();
+      thinking.remove();
+      if (!res.ok) {
+        appendAgentMessage({ reply: `Error: ${data.error || "Unable to process request."}` });
+        return;
+      }
+      appendAgentMessage(data);
+    } catch (err) {
+      thinking.remove();
+      appendAgentMessage({ reply: "Could not reach the BookWise Agent server. Please try again." });
+    } finally {
+      sendBtn.disabled = false;
+      input.focus();
+    }
+  }
+
+  fab.addEventListener("click", () => toggleDrawer(drawer.hidden));
+  closeBtn?.addEventListener("click", () => toggleDrawer(false));
+
+  clearBtn?.addEventListener("click", async () => {
+    await fetch("/api/agent/clear", { method: "POST" }).catch(() => {});
+    showWelcome();
+  });
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    sendMessage(input.value);
+  });
+
+  function handleChipClick(e) {
+    const chip = e.target.closest("[data-agent-prompt]");
+    if (!chip) return;
+    if (drawer.hidden) toggleDrawer(true);
+    sendMessage(chip.dataset.agentPrompt);
+  }
+  suggestionsEl?.addEventListener("click", handleChipClick);
+  messagesEl.addEventListener("click", handleChipClick);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !drawer.hidden) toggleDrawer(false);
+  });
 }
