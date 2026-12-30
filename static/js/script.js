@@ -763,7 +763,7 @@ function initAgentDrawer() {
     messagesEl.innerHTML = "";
     appendAgentMessage({
       reply:
-        "Hi! I'm the **BookWise VTU AI Agent**—100% local, rule-based, and built exclusively for **VTU engineering textbooks, PDF notes, uploads, and official vtu.ac.in portals**. Try asking for `'CSE sem 4 notes'`, `'BCS401 ADA books'`, or `'VTU results'`!",
+        "Hi! I'm the **BookWise VTU AI Agent**—100% local, rule-based, and built exclusively for **VTU engineering textbooks, PDF notes, and uploads**. Try asking for `'CSE sem 4 notes'`, `'BCS401 ADA books'`, or `'How to upload notes'`!",
       agent_trace: {
         intent: "ready",
         extracted_facts: [],

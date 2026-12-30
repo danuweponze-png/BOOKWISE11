@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}BookWise VTU — Engineering Books, Notes &amp; Official Portals{% endblock %}
+{% block title %}BookWise VTU — Engineering Books, Notes &amp; Rule-Based Recommender{% endblock %}
 
 {% block content %}
 <!-- Hero Section -->
@@ -10,9 +10,9 @@
         <span class="eyebrow-dot"></span>
         VTU-Only · IF-THEN Expert System
       </div>
-      <h1>Your VTU Books, Notes &amp; Portals</h1>
+      <h1>Your VTU Books &amp; Notes Hub</h1>
       <p class="hero-subtitle">
-        Find official Visvesvaraya Technological University textbooks, upload &amp; download module-wise PDF notes, and jump straight to <strong>vtu.ac.in</strong> portals—powered by transparent rule-based recommendations.
+        Find Visvesvaraya Technological University engineering textbooks, upload &amp; download module-wise PDF notes, and get transparent IF-THEN rule-based recommendations.
       </p>
       <div class="hero-actions">
         <a href="{{ url_for('vtu_hub') }}" class="btn btn-primary btn-lg">
@@ -38,8 +38,8 @@
         </div>
         <div class="stat-divider"></div>
         <div class="stat-item">
-          <strong>8</strong>
-          <span>Official Portals</span>
+          <strong>{{ rule_count }}</strong>
+          <span>IF-THEN Rules</span>
         </div>
       </div>
     </div>
@@ -66,34 +66,6 @@
         </div>
         <div class="floating-bar"><span style="width:96%"></span></div>
       </div>
-    </div>
-  </div>
-</section>
-
-<!-- Connected Official VTU Portals -->
-<section class="section section-tinted">
-  <div class="container">
-    <div class="section-header">
-      <div>
-        <span class="section-kicker">Direct University Connections</span>
-        <h2>Official VTU Website &amp; Portals</h2>
-        <p>Verified links to VTU syllabus, model question papers, results, circulars, e-Shikshana, and Consortium e-library.</p>
-      </div>
-      <a href="https://vtu.ac.in/" target="_blank" rel="noopener noreferrer" class="btn btn-outline">Open vtu.ac.in ↗</a>
-    </div>
-
-    <div class="vtu-portals-grid">
-      {% for portal in vtu_portals %}
-      <a href="{{ portal.url }}" target="_blank" rel="noopener noreferrer" class="vtu-portal-card reveal">
-        <div class="portal-card-top">
-          <span class="portal-icon" aria-hidden="true">{{ portal.icon }}</span>
-          <span class="portal-tag">{{ portal.tag }}</span>
-          <span class="portal-ext" aria-hidden="true">↗</span>
-        </div>
-        <h3>{{ portal.name }}</h3>
-        <p>{{ portal.desc }}</p>
-      </a>
-      {% endfor %}
     </div>
   </div>
 </section>
@@ -226,7 +198,7 @@
       <div>
         <span class="section-kicker light">Study Smarter</span>
         <h2>Upload your VTU notes or find textbooks for your semester.</h2>
-        <p>Keep all PDF, DOCX, and PPTX study material organized by subject code, branch, and scheme—connected straight to vtu.ac.in.</p>
+        <p>Keep all PDF, DOCX, and PPTX study material organized by subject code, branch, and scheme—all inside BookWise.</p>
       </div>
       <a href="{{ url_for('vtu_hub') }}" class="btn btn-light btn-lg">Open VTU Notes Vault →</a>
     </div>

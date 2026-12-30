@@ -5,7 +5,6 @@ agent.py — BookWise VTU Rule-Based AI Study Advisor Agent.
 - BookWise VTU's 36 standard engineering textbooks (`books` table)
 - BookWise VTU's uploadable/downloadable notes vault (`vtu_resources` table)
 - BookWise's 14 IF-THEN production rules (`rules.py` + `inference_engine.py`)
-- All 8 official Visvesvaraya Technological University portals (`vtu.ac.in`)
 """
 
 from __future__ import annotations
@@ -306,13 +305,7 @@ class BookWiseAgent:
             return "vtu_upload_help"
 
         if re.search(
-            r"\b(results?|circulars?|time ?table|e-?shikshana|consortium|official site|official website|vtu website|vtu portal|vtu site|vtu link|syllabus)\b",
-            low,
-        ):
-            return "vtu_portal"
-
-        if re.search(
-            r"\b(notes|lab manual|lab manuals|question paper|question papers|model paper|solved paper|download)\b",
+            r"\b(notes|lab manual|lab manuals|question paper|question papers|model paper|solved paper|download|syllabus)\b",
             low,
         ):
             return "vtu"
@@ -484,14 +477,14 @@ class BookWiseAgent:
 
         if not text:
             return self._build_reply(
-                reply="Ask me for any VTU subject code (e.g., BCS401), branch & semester notes, standard textbook comparisons, or official VTU links!",
+                reply="Ask me for any VTU subject code (e.g., BCS401), branch & semester notes, or standard textbook comparisons!",
                 intent="greeting",
                 entities={},
                 tools_called=[],
                 prefs=prefs,
                 memory_updated=False,
                 last_book_ids=last_ids,
-                quick_actions=["CSE Sem 4 notes", "CLRS / ADA books", "VTU Results & Syllabus"],
+                quick_actions=["CSE Sem 4 notes", "CLRS / ADA books", "How to upload notes"],
             )
 
         entities = self._extract_entities(text, last_ids)
@@ -506,7 +499,7 @@ class BookWiseAgent:
                 prefs=prefs,
                 memory_updated=False,
                 last_book_ids=last_ids,
-                quick_actions=["Reset preferences", "CSE Sem 4 notes", "VTU Results"],
+                quick_actions=["Reset preferences", "CSE Sem 4 notes", "How to upload notes"],
             )
 
         if intent == "reset":
@@ -535,37 +528,7 @@ class BookWiseAgent:
                 memory_updated=False,
                 last_book_ids=last_ids,
                 cta={"label": "Open VTU Upload Vault", "href": "/vtu"},
-                quick_actions=["CSE Sem 4 notes", "Show VTU lab manuals", "VTU Results"],
-            )
-
-        if intent == "vtu_portal":
-            low = text.lower()
-            portal_links = {
-                "result": ("VTU Results Portal", "https://results.vtu.ac.in/"),
-                "syllabus": ("B.E. Scheme & Syllabus", "https://vtu.ac.in/en/b-e-scheme-syllabus/"),
-                "circular": ("Exam Circulars", "https://vtu.ac.in/en/exam-circulars/"),
-                "time table": ("Exam Circulars", "https://vtu.ac.in/en/exam-circulars/"),
-                "shikshana": ("VTU e-Shikshana", "https://eshikshana.vtu.ac.in/"),
-                "consortium": ("VTU Consortium E-Library", "https://consortium.vtu.ac.in/"),
-            }
-            label, href = "Official VTU Website", "https://vtu.ac.in/"
-            for key, info in portal_links.items():
-                if key in low:
-                    label, href = info
-                    break
-            return self._build_reply(
-                reply=(
-                    f"Connected directly to official VTU portals! Open **{label}** below, or see all 8 official "
-                    "VTU links (Syllabus, Model Papers, Results, Circulars, e-Shikshana, Consortium) on `/vtu`."
-                ),
-                intent=intent,
-                entities=entities,
-                tools_called=[f"tool_vtu_official_link('{label}')"],
-                prefs=prefs,
-                memory_updated=False,
-                last_book_ids=last_ids,
-                cta={"label": f"Open {label}", "href": href},
-                quick_actions=["VTU syllabus", "VTU results", "CSE Sem 4 notes"],
+                quick_actions=["CSE Sem 4 notes", "Show VTU lab manuals", "Compare CLRS and Data Structures"],
             )
 
         if intent == "vtu":
@@ -656,8 +619,7 @@ class BookWiseAgent:
             return self._build_reply(
                 reply=(
                     f"Hello! I'm the **BookWise VTU AI Agent**—powered 100% locally by IF-THEN rules over "
-                    f"**{self.meta['total_books']}** VTU textbooks, **{vtu_meta['total_resources']}** downloadable notes/PDFs, "
-                    "and all **8 official VTU portals**."
+                    f"**{self.meta['total_books']}** VTU textbooks and **{vtu_meta['total_resources']}** downloadable notes/PDFs."
                 ),
                 intent=intent,
                 entities=entities,
@@ -669,7 +631,7 @@ class BookWiseAgent:
                     "CSE Sem 4 notes",
                     "AI & ML textbooks",
                     "Compare CLRS and Data Structures",
-                    "VTU Results & Syllabus",
+                    "How to upload notes",
                 ],
             )
 
@@ -773,7 +735,7 @@ class BookWiseAgent:
                     prefs=prefs,
                     memory_updated=False,
                     last_book_ids=last_ids,
-                    quick_actions=["Why CLRS?", "CSE Sem 4 books", "VTU syllabus"],
+                    quick_actions=["Why CLRS?", "CSE Sem 4 books", "How to upload notes"],
                 )
             tools_called.append(f"tool_explain_book('{target['title']}')")
             trace = self._tool_explain_book(target, prefs)
@@ -849,7 +811,7 @@ class BookWiseAgent:
                 last_book_ids=[b["id"] for b in top],
                 books=[self._compact_book(b) for b in top],
                 cta={"label": "View All Similar Textbooks", "href": "/recommendations"},
-                quick_actions=["Why #1?", "VTU syllabus", "Reset preferences"],
+                quick_actions=["Why #1?", "How to upload notes", "Reset preferences"],
             )
 
         if intent == "recommend":
@@ -945,7 +907,7 @@ class BookWiseAgent:
                     prefs=prefs,
                     memory_updated=memory_updated,
                     last_book_ids=[],
-                    quick_actions=["Reset preferences", "CSE Sem 4 notes", "VTU syllabus"],
+                    quick_actions=["Reset preferences", "CSE Sem 4 notes", "How to upload notes"],
                 )
 
             criteria = []
@@ -998,13 +960,13 @@ class BookWiseAgent:
                 books=[self._compact_book(b) for b in top],
                 vtu_items=vtu_extra,
                 cta={"label": f"Open All {stats['total_accepted']} VTU Matches", "href": "/recommendations"},
-                quick_actions=["Why #1?", f"I studied {top[0]['title']}", "VTU syllabus"],
+                quick_actions=["Why #1?", f"I studied {top[0]['title']}", "How to upload notes"],
             )
 
         return self._build_reply(
             reply=(
-                "I'm specialized for **VTU engineering books, notes, and official portals**! Try asking `'BCS401 ADA books'`, "
-                "`'CSE sem 4 VTU notes'`, `'AI & ML textbooks'`, `'Compare CLRS and Data Structures'`, or `'VTU results'`."
+                "I'm specialized for **VTU engineering books and notes**! Try asking `'BCS401 ADA books'`, "
+                "`'CSE sem 4 VTU notes'`, `'AI & ML textbooks'`, `'Compare CLRS and Data Structures'`, or `'How to upload notes'`."
             ),
             intent=intent,
             entities=entities,
@@ -1012,7 +974,7 @@ class BookWiseAgent:
             prefs=prefs,
             memory_updated=False,
             last_book_ids=last_ids,
-            quick_actions=["CSE Sem 4 notes", "CLRS / ADA books", "VTU Results & Syllabus", "How to upload notes"],
+            quick_actions=["CSE Sem 4 notes", "CLRS / ADA books", "How to upload notes", "Show rules"],
         )
 
     @staticmethod

@@ -48,66 +48,6 @@ from rules import GENRE_AFFINITY_MAP, PRODUCTION_RULES, get_rule_catalog
 
 ALLOWED_VTU_EXTENSIONS = {"pdf", "doc", "docx", "ppt", "pptx", "txt", "md"}
 
-# Verified official Visvesvaraya Technological University portals
-VTU_OFFICIAL_PORTALS: List[Dict[str, str]] = [
-    {
-        "name": "VTU Official Website",
-        "url": "https://vtu.ac.in/",
-        "icon": "⛫",
-        "tag": "Main Portal",
-        "desc": "University announcements, departments, academic calendar, and official updates.",
-    },
-    {
-        "name": "B.E. Scheme & Syllabus",
-        "url": "https://vtu.ac.in/en/b-e-scheme-syllabus/",
-        "icon": "▤",
-        "tag": "Academics",
-        "desc": "Official CBCS / NEP schemes and branch-wise syllabi for all semesters.",
-    },
-    {
-        "name": "Model Question Papers",
-        "url": "https://vtu.ac.in/?s=model+question+paper",
-        "icon": "✎",
-        "tag": "Exams",
-        "desc": "Search official UG & PG model question papers across schemes.",
-    },
-    {
-        "name": "VTU Results Portal",
-        "url": "https://results.vtu.ac.in/",
-        "icon": "★",
-        "tag": "Results",
-        "desc": "Check semester examination and revaluation results using your USN.",
-    },
-    {
-        "name": "Exam Circulars",
-        "url": "https://vtu.ac.in/en/exam-circulars/",
-        "icon": "◷",
-        "tag": "Schedules",
-        "desc": "Official examination time tables, fee dates, and guidelines.",
-    },
-    {
-        "name": "Academic Circulars",
-        "url": "https://vtu.ac.in/en/circulars-2/",
-        "icon": "◎",
-        "tag": "Notices",
-        "desc": "Latest university circulars, calendar notifications, and policy updates.",
-    },
-    {
-        "name": "VTU e-Shikshana",
-        "url": "https://eshikshana.vtu.ac.in/",
-        "icon": "▶",
-        "tag": "e-Learning",
-        "desc": "Digital learning platform with video lectures and course materials.",
-    },
-    {
-        "name": "VTU Consortium",
-        "url": "https://consortium.vtu.ac.in/",
-        "icon": "◈",
-        "tag": "E-Library",
-        "desc": "Subscribed e-books, engineering journals, and digital library resources.",
-    },
-]
-
 app = Flask(__name__)
 app.secret_key = os.environ.get("BOOKWISE_SECRET_KEY", "bookwise-expert-system-local-2026")
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024  # 25 MB max upload
@@ -159,7 +99,7 @@ def inject_globals() -> Dict[str, Any]:
 
 @app.route("/")
 def index():
-    """Homepage: VTU engineering book & notes landing page with official portals."""
+    """Homepage: VTU engineering book & notes landing page."""
     meta = get_metadata()
     vtu_meta = get_vtu_metadata()
     featured = get_featured_books(limit=8)
@@ -168,7 +108,6 @@ def index():
         "index.html",
         meta=meta,
         vtu_meta=vtu_meta,
-        vtu_portals=VTU_OFFICIAL_PORTALS,
         featured_books=featured,
         sample_rules=sample_rules,
     )
@@ -510,7 +449,6 @@ def vtu_hub():
         "vtu.html",
         resources=resources,
         vtu_meta=vtu_meta,
-        vtu_portals=VTU_OFFICIAL_PORTALS,
         allowed_exts=sorted(ALLOWED_VTU_EXTENSIONS),
         filters={
             "q": q,

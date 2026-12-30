@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{% block title %}BookWise VTU — Engineering Books, Notes &amp; Rule-Based Recommender{% endblock %}</title>
-  <meta name="description" content="Find VTU engineering textbooks, upload and download module-wise PDF notes, access official vtu.ac.in portals, and get explainable IF-THEN recommendations." />
+  <meta name="description" content="Find VTU engineering textbooks, upload and download module-wise PDF notes, and get explainable IF-THEN rule-based recommendations." />
   <link rel="icon" type="image/svg+xml" href="{{ url_for('favicon') }}" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -83,7 +83,7 @@
           </span>
           <span class="brand-text">Book<span class="brand-accent">Wise</span></span>
         </a>
-        <p class="footer-desc">A 100% VTU-focused rule-based expert system for discovering engineering textbooks, uploading &amp; downloading PDF notes, and connecting directly to official Visvesvaraya Technological University portals.</p>
+        <p class="footer-desc">A 100% VTU-focused rule-based expert system for discovering engineering textbooks and uploading &amp; downloading module-wise PDF notes.</p>
       </div>
       <div>
         <h4>Explore</h4>
@@ -105,12 +105,12 @@
         </ul>
       </div>
       <div>
-        <h4>Official VTU Links</h4>
+        <h4>System Architecture</h4>
         <ul>
-          <li><a href="https://vtu.ac.in/" target="_blank" rel="noopener noreferrer">vtu.ac.in ↗</a></li>
-          <li><a href="https://vtu.ac.in/en/b-e-scheme-syllabus/" target="_blank" rel="noopener noreferrer">Scheme &amp; Syllabus ↗</a></li>
-          <li><a href="https://results.vtu.ac.in/" target="_blank" rel="noopener noreferrer">VTU Results ↗</a></li>
-          <li><a href="https://eshikshana.vtu.ac.in/" target="_blank" rel="noopener noreferrer">e-Shikshana ↗</a></li>
+          <li><span>{{ rule_count }} IF-THEN Production Rules</span></li>
+          <li><span>Forward-Chaining Engine</span></li>
+          <li><span>SQLite Books &amp; Notes Vault</span></li>
+          <li><span>Flask · HTML5 · CSS3 · JS</span></li>
         </ul>
       </div>
     </div>
@@ -174,11 +174,11 @@
       <button type="button" class="agent-chip" data-agent-prompt="CSE sem 4 VTU notes">CSE Sem 4 notes</button>
       <button type="button" class="agent-chip" data-agent-prompt="BCS401 ADA books">BCS401 / ADA books</button>
       <button type="button" class="agent-chip" data-agent-prompt="Compare CLRS and Data Structures">Compare 2 VTU books</button>
-      <button type="button" class="agent-chip" data-agent-prompt="VTU results">VTU Results</button>
+      <button type="button" class="agent-chip" data-agent-prompt="How to upload notes">Upload notes</button>
     </div>
 
     <form class="agent-input-bar" id="agentForm">
-      <input type="text" id="agentInput" maxlength="500" placeholder="Ask for BCS401, Sem 4 notes, or VTU links…" autocomplete="off" aria-label="Message BookWise VTU AI Agent" />
+      <input type="text" id="agentInput" maxlength="500" placeholder="Ask for BCS401, Sem 4 notes, or books…" autocomplete="off" aria-label="Message BookWise VTU AI Agent" />
       <button type="submit" class="agent-send-btn" id="agentSendBtn" aria-label="Send message">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="22" y1="2" x2="11" y2="13"></line>
@@ -188,7 +188,7 @@
     </form>
   </aside>
 
-  <script src="{{ url_for('static', filename='js/script.js', v='8') }}"></script>
+  <script src="{{ url_for('static', filename='js/script.js', v='9') }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

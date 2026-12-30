@@ -12,9 +12,6 @@
       </p>
     </div>
     <div class="results-hero-actions">
-      <a href="https://vtu.ac.in/" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-lg">
-        Official VTU Site ↗
-      </a>
       <button type="button" class="btn btn-primary btn-lg" id="openUploadModalBtn">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -50,30 +47,6 @@
         <span class="metric-label">Active Branches</span>
         <strong class="metric-val">{{ vtu_meta.active_branches }}</strong>
         <span class="metric-sub">Semesters 1–8 supported</span>
-      </div>
-    </div>
-
-    <!-- Official VTU Connected Portals -->
-    <div class="vtu-portals-panel">
-      <div class="vtu-portals-head">
-        <div>
-          <span class="section-kicker">Connected University Links</span>
-          <h2>Official VTU Website &amp; Portals</h2>
-        </div>
-        <a href="https://vtu.ac.in/" target="_blank" rel="noopener noreferrer" class="text-link">Visit vtu.ac.in ↗</a>
-      </div>
-      <div class="vtu-portals-grid">
-        {% for portal in vtu_portals %}
-        <a href="{{ portal.url }}" target="_blank" rel="noopener noreferrer" class="vtu-portal-card">
-          <div class="portal-card-top">
-            <span class="portal-icon" aria-hidden="true">{{ portal.icon }}</span>
-            <span class="portal-tag">{{ portal.tag }}</span>
-            <span class="portal-ext" aria-hidden="true">↗</span>
-          </div>
-          <h3>{{ portal.name }}</h3>
-          <p>{{ portal.desc }}</p>
-        </a>
-        {% endfor %}
       </div>
     </div>
 
