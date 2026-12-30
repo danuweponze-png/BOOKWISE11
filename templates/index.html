@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}BookWise VTU — Engineering Books, Notes &amp; Rule-Based Recommender{% endblock %}
+{% block title %}BookWise — Discover Your Next Favorite Book{% endblock %}
 
 {% block content %}
 <!-- Hero Section -->
@@ -8,38 +8,42 @@
     <div class="hero-copy reveal">
       <div class="eyebrow">
         <span class="eyebrow-dot"></span>
-        VTU-Only · IF-THEN Expert System
+        IF-THEN Production-Rule Expert System
       </div>
-      <h1>Your VTU Books &amp; Notes Hub</h1>
+      <h1>Discover Your Next Favorite Book</h1>
       <p class="hero-subtitle">
-        Find Visvesvaraya Technological University engineering textbooks, upload &amp; download module-wise PDF notes, and get transparent IF-THEN rule-based recommendations.
+        Find books that match your interests through intelligent rule-based recommendations—every suggestion scored, ranked, and explained without black-box AI.
       </p>
       <div class="hero-actions">
-        <a href="{{ url_for('vtu_hub') }}" class="btn btn-primary btn-lg">
-          VTU Notes &amp; Uploads →
+        <a href="{{ url_for('preferences') }}" class="btn btn-primary btn-lg">
+          Discover Books
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+            <polyline points="12 5 19 12 12 19"></polyline>
+          </svg>
         </a>
-        <a href="{{ url_for('preferences') }}" class="btn btn-ghost btn-lg">Find Textbooks by Rule</a>
+        <a href="{{ url_for('how_it_works') }}" class="btn btn-ghost btn-lg">See How Rules Work</a>
       </div>
 
       <div class="hero-stats">
         <div class="stat-item">
           <strong>{{ meta.total_books }}</strong>
-          <span>VTU Textbooks</span>
-        </div>
-        <div class="stat-divider"></div>
-        <div class="stat-item">
-          <strong>{{ vtu_meta.total_resources }}</strong>
-          <span>PDF Notes &amp; Labs</span>
-        </div>
-        <div class="stat-divider"></div>
-        <div class="stat-item">
-          <strong>{{ meta.branches|length }}</strong>
-          <span>VTU Branches</span>
+          <span>Curated Books</span>
         </div>
         <div class="stat-divider"></div>
         <div class="stat-item">
           <strong>{{ rule_count }}</strong>
           <span>IF-THEN Rules</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+          <strong>{{ meta.languages|length }}</strong>
+          <span>Languages</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+          <strong>{{ meta.avg_rating }}★</strong>
+          <span>Avg. Rating</span>
         </div>
       </div>
     </div>
@@ -54,32 +58,32 @@
       <div class="showcase-card showcase-front">
         <img src="{{ featured_books[0].cover_image if featured_books else '' }}" alt="" />
         <div class="floating-rule-chip">
-          <span class="chip-id">{{ featured_books[0].subject_code if featured_books else 'BCS401' }}</span>
-          <span>{{ featured_books[0].branch if featured_books else 'CSE' }} · Sem {{ featured_books[0].semester if featured_books else 4 }}</span>
+          <span class="chip-id">R09</span>
+          <span>Synergy Match · +15 pts</span>
         </div>
       </div>
       <div class="floating-score-card">
         <span class="floating-score-label">Rule Engine Match</span>
         <div class="floating-score-row">
-          <strong>96%</strong>
+          <strong>94%</strong>
           <span class="tier-badge tier-top">Top Match</span>
         </div>
-        <div class="floating-bar"><span style="width:96%"></span></div>
+        <div class="floating-bar"><span style="width:94%"></span></div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- Featured VTU Textbooks -->
+<!-- Featured Books Section -->
 <section class="section">
   <div class="container">
     <div class="section-header">
       <div>
-        <span class="section-kicker">Prescribed References</span>
-        <h2>Featured VTU Textbooks</h2>
-        <p>Standard engineering textbooks mapped to VTU 2022 Scheme subject codes across branches.</p>
+        <span class="section-kicker">Curated Shelf</span>
+        <h2>Featured Books</h2>
+        <p>Hand-picked, highest-rated titles across genres and languages in our SQLite catalog.</p>
       </div>
-      <a href="{{ url_for('recommendations') }}" class="btn btn-outline">Browse All {{ meta.total_books }} Books →</a>
+      <a href="{{ url_for('recommendations') }}" class="btn btn-outline">Browse Full Catalog →</a>
     </div>
 
     <div class="book-grid">
@@ -88,19 +92,19 @@
         <button type="button" class="book-cover-btn" data-book-quickview='{{ book|tojson|forceescape }}' aria-label="Preview {{ book.title }}">
           <div class="book-cover-wrap">
             <img src="{{ book.cover_image }}" alt="{{ book.title }} cover" loading="lazy" />
-            <span class="cover-lang-badge">{{ book.subject_code }}</span>
+            <span class="cover-lang-badge">{{ book.language }}</span>
           </div>
         </button>
         <div class="book-card-body">
           <div class="book-meta-top">
-            <span class="genre-pill">{{ book.branch }} · Sem {{ book.semester }}</span>
+            <span class="genre-pill">{{ book.genre }}</span>
             <span class="rating-pill">★ {{ "%.1f"|format(book.rating) }}</span>
           </div>
           <h3 class="book-title">{{ book.title }}</h3>
           <p class="book-author">{{ book.author }}</p>
           <p class="book-desc">{{ book.description }}</p>
           <div class="book-card-footer">
-            <span class="meta-subtle">{{ book.genre }}</span>
+            <span class="meta-subtle">{{ book.year or "Classic" }} · {{ book.pages or 280 }} pp.</span>
             <a href="{{ url_for('recommendations', genre=book.genre) }}" class="text-link">Similar →</a>
           </div>
         </div>
@@ -110,30 +114,30 @@
   </div>
 </section>
 
-<!-- VTU Subject Categories -->
+<!-- Popular Genres Section -->
 <section class="section section-tinted">
   <div class="container">
     <div class="section-header">
       <div>
-        <span class="section-kicker">Browse by Subject</span>
-        <h2>VTU Subject Categories</h2>
-        <p>Click any engineering area to launch the rule-based recommender with that category pre-selected.</p>
+        <span class="section-kicker">Explore by Mood</span>
+        <h2>Popular Genres</h2>
+        <p>Click any genre to launch the inference engine with that genre pre-selected.</p>
       </div>
     </div>
 
     <div class="genre-grid">
       {% set genre_icons = {
-        'Core CS & Algorithms': '◈',
-        'Databases & OS': '▤',
-        'AI & Machine Learning': '✦',
-        'Computer Networks': '◎',
-        'Software Engineering': '⊞',
-        'Programming & Web': '⟨/⟩',
-        'Electronics & ECE': '∿',
-        'Electrical & EEE': '⚡',
-        'Mechanical & Civil': '⚙',
-        'Engineering Mathematics': '∑',
-        'Applied Science': '⚛'
+        'Fiction': '📖',
+        'Fantasy': '✦',
+        'Romance': '❦',
+        'Mystery': '◈',
+        'Thriller': '⚡',
+        'Science Fiction': '◎',
+        'Horror': '☾',
+        'Biography': '❖',
+        'History': '⛫',
+        'Self-Help': '☼',
+        'Adventure': '▲'
       } %}
       {% for genre in meta.genres %}
       <a href="{{ url_for('recommendations', genre=genre) }}" class="genre-card reveal">
@@ -147,12 +151,13 @@
       {% endfor %}
     </div>
 
+    <!-- Language Bar -->
     <div class="language-strip reveal">
-      <div class="language-strip-label">Filter by VTU Branch:</div>
+      <div class="language-strip-label">Read across languages:</div>
       <div class="language-pills">
-        {% for br in meta.branches %}
-          <a href="{{ url_for('recommendations', language=br) }}" class="lang-chip">
-            {{ br }} <span>{{ meta.branch_counts[br] }}</span>
+        {% for lang in meta.languages %}
+          <a href="{{ url_for('recommendations', language=lang) }}" class="lang-chip">
+            {{ lang }} <span>{{ meta.language_counts[lang] }}</span>
           </a>
         {% endfor %}
       </div>
@@ -160,13 +165,31 @@
   </div>
 </section>
 
-<!-- How It Works Preview -->
+<!-- How It Works Preview Section -->
 <section class="section">
   <div class="container">
     <div class="section-header center">
-      <span class="section-kicker">Explainable Rule-Based Engine</span>
-      <h2>How BookWise Matches VTU Subjects</h2>
-      <p>Every textbook recommendation is deduced using forward-chaining IF-THEN rules—zero black-box AI.</p>
+      <span class="section-kicker">Explainable AI · No Black Box</span>
+      <h2>How Our Rule Engine Thinks</h2>
+      <p>Every recommendation is deduced transparently using forward-chaining IF-THEN rules.</p>
+    </div>
+
+    <div class="steps-preview-grid">
+      <div class="step-mini reveal">
+        <span class="step-num">01</span>
+        <h3>Capture Preferences</h3>
+        <p>Tell us your favorite genres, authors, language, rating floor, interests, and read history.</p>
+      </div>
+      <div class="step-mini reveal">
+        <span class="step-num">02</span>
+        <h3>Evaluate IF-THEN Rules</h3>
+        <p>The engine fires Phase 1 exclusions, Phase 2 preference rules, and Phase 3 chained synergies.</p>
+      </div>
+      <div class="step-mini reveal">
+        <span class="step-num">03</span>
+        <h3>Score, Rank &amp; Explain</h3>
+        <p>Each book receives a transparent match score with exact rule IDs showing why it was picked.</p>
+      </div>
     </div>
 
     <div class="sample-rules-grid">
@@ -186,7 +209,7 @@
     </div>
 
     <div class="section-cta-row">
-      <a href="{{ url_for('how_it_works') }}" class="btn btn-outline">Open Rule Base &amp; Simulator →</a>
+      <a href="{{ url_for('how_it_works') }}" class="btn btn-outline">Open Full Rule Base &amp; Simulator →</a>
     </div>
   </div>
 </section>
@@ -196,11 +219,11 @@
   <div class="container">
     <div class="cta-banner reveal">
       <div>
-        <span class="section-kicker light">Study Smarter</span>
-        <h2>Upload your VTU notes or find textbooks for your semester.</h2>
-        <p>Keep all PDF, DOCX, and PPTX study material organized by subject code, branch, and scheme—all inside BookWise.</p>
+        <span class="section-kicker light">Ready to Read?</span>
+        <h2>Build your reading profile in under a minute.</h2>
+        <p>Select your tastes, exclude books you've already read, and watch {{ rule_count }} production rules curate your shelf.</p>
       </div>
-      <a href="{{ url_for('vtu_hub') }}" class="btn btn-light btn-lg">Open VTU Notes Vault →</a>
+      <a href="{{ url_for('preferences') }}" class="btn btn-light btn-lg">Get My Recommendations →</a>
     </div>
   </div>
 </section>

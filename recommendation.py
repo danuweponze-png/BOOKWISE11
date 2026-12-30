@@ -173,8 +173,6 @@ def generate_recommendations(
             or query in r["genre"].lower()
             or query in r["language"].lower()
             or query in r["description"].lower()
-            or query in (r.get("subject_code") or "").lower()
-            or query in (r.get("branch") or "").lower()
             or query in (r.get("tags") or "").lower()
         ]
 

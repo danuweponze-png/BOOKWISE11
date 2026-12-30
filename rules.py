@@ -1,9 +1,10 @@
 """
-rules.py — Formal IF-THEN production rules for the BookWise VTU Expert System.
+rules.py — Formal IF-THEN production rules for the BookWise Expert System.
 
-Evaluates VTU engineering textbooks and reference books across subject
-categories, branches (CSE, ISE, AI & ML, ECE, EEE, ME, CIVIL, Basic Science),
-authors, ratings, study focus topics, and previously studied history.
+Each ProductionRule encapsulates:
+- metadata (id, name, category, phase, priority, weight_label)
+- human-readable IF / THEN clauses (rendered on the How It Works page)
+- a pure Python `condition_action` function evaluated by the InferenceEngine
 """
 
 from __future__ import annotations
@@ -11,44 +12,45 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Set
 
-# Domain knowledge: semantic adjacency between VTU subject categories (Rule R03)
+# Domain knowledge: semantic adjacency between literary genres for Rule R03
 GENRE_AFFINITY_MAP: Dict[str, List[str]] = {
-    "Core CS & Algorithms": ["Databases & OS", "AI & Machine Learning", "Engineering Mathematics"],
-    "Databases & OS": ["Core CS & Algorithms", "Computer Networks", "Software Engineering"],
-    "AI & Machine Learning": ["Core CS & Algorithms", "Engineering Mathematics", "Programming & Web"],
-    "Computer Networks": ["Databases & OS", "Programming & Web", "Electronics & ECE"],
-    "Software Engineering": ["Databases & OS", "Programming & Web", "Core CS & Algorithms"],
-    "Programming & Web": ["Software Engineering", "Databases & OS", "AI & Machine Learning"],
-    "Electronics & ECE": ["Electrical & EEE", "Computer Networks", "Applied Science"],
-    "Electrical & EEE": ["Electronics & ECE", "Engineering Mathematics", "Applied Science"],
-    "Mechanical & Civil": ["Engineering Mathematics", "Applied Science"],
-    "Engineering Mathematics": ["Core CS & Algorithms", "AI & Machine Learning", "Applied Science"],
-    "Applied Science": ["Engineering Mathematics", "Electronics & ECE", "Mechanical & Civil"],
+    "Fantasy": ["Adventure", "Science Fiction", "Fiction"],
+    "Science Fiction": ["Fantasy", "Thriller", "Adventure"],
+    "Fiction": ["Romance", "History", "Biography"],
+    "Romance": ["Fiction", "History"],
+    "Mystery": ["Thriller", "Horror", "Fiction"],
+    "Thriller": ["Mystery", "Horror", "Science Fiction"],
+    "Horror": ["Thriller", "Mystery", "Fantasy"],
+    "Biography": ["History", "Self-Help", "Fiction"],
+    "History": ["Biography", "Fiction", "Adventure"],
+    "Self-Help": ["Biography", "History", "Fiction"],
+    "Adventure": ["Fantasy", "Science Fiction", "History"],
 }
 
-# Keyword expansion for Rule R08 (VTU study focus & exam topic alignment)
+# Keyword expansion dictionary so Rule R08 matches both explicit tags and book descriptions
 INTEREST_KEYWORDS: Dict[str, List[str]] = {
-    "Algorithms & Complexity": ["algorithm", "asymptotic", "dynamic programming", "graph", "tree", "greedy", "data structure", "sorting"],
-    "SQL & Normalization": ["sql", "database", "dbms", "normalization", "er model", "transaction", "relational"],
-    "Operating Systems": ["operating system", "process", "thread", "deadlock", "scheduling", "memory", "kernel", "linux"],
-    "Neural Networks & AI": ["ai", "artificial intelligence", "machine learning", "neural", "deep learning", "expert system", "search"],
-    "Networking Protocols": ["tcp", "udp", "ip", "routing", "osi", "http", "dns", "security", "cryptography", "network"],
-    "System Design": ["architecture", "uml", "design", "sdlc", "agile", "cloud", "compiler", "software"],
-    "C / Python / Java": ["c ", "python", "java", "oop", "pandas", "numpy", "pointer", "programming"],
-    "Cloud & Web Tech": ["web", "html", "css", "javascript", "flask", "rest", "cloud", "container", "virtualization"],
-    "Circuits & Signals": ["circuit", "signal", "dsp", "fft", "mosfet", "bjt", "arm", "modulation", "motor", "transformer"],
-    "Formulas & Derivations": ["transform", "calculus", "differential", "matrix", "probability", "entropy", "theorem", "formula"],
-    "Lab Programs & Viva": ["lab", "program", "practical", "viva", "implementation", "experiment", "hands-on"],
-    "Exam Prep & VTU PYQs": ["vtu", "exam", "numerical", "solved", "prescribed", "syllabus", "question"],
-    "Core Theory": ["theory", "automata", "turing", "proof", "logic", "principle", "foundation"],
+    "Magic & Mythology": ["magic", "myth", "wizard", "prophecy", "dragon", "epic", "ring", "mahabharata", "labyrinth", "fable"],
+    "Space Exploration": ["space", "planet", "mars", "starship", "galactic", "astronaut", "alien", "orbital", "science"],
+    "Personal Growth": ["habit", "purpose", "growth", "focus", "money", "resilience", "mindful", "self", "meaning", "education"],
+    "Historical Drama": ["history", "century", "war", "empire", "kingdom", "victorian", "india", "democracy", "ancient", "postwar"],
+    "Psychological Suspense": ["psychological", "mind", "silence", "secret", "suspense", "menace", "unravel", "isolation", "obsession"],
+    "Classic Literature": ["classic", "timeless", "masterpiece", "canonical", "landmark", "regency", "fable", "satire"],
+    "Indian Culture & Heritage": ["india", "indian", "malgudi", "kerala", "bengali", "hindi", "kannada", "mahabharata", "himalayan", "gandhi"],
+    "Epic Journeys": ["journey", "quest", "voyage", "expedition", "escape", "adventure", "wilderness", "desert", "pacific", "shipwreck"],
+    "True Stories": ["autobiography", "memoir", "diary", "nonfiction", "true", "biography", "chronicle", "portrait", "survival"],
+    "Human Relationships": ["friendship", "love", "family", "father", "mother", "bride", "community", "redemption", "belonging"],
+    "Crime & Detective": ["murder", "detective", "holmes", "poirot", "clue", "heist", "crime", "underworld", "disappearance", "missing"],
+    "Philosophy & Mind": ["philosophy", "moral", "conscience", "truth", "ethics", "existence", "meaning", "thought", "virtue", "impermanence"],
 }
 
 
 @dataclass
 class RuleEvaluation:
+    """Structured trace emitted when a production rule fires on a candidate book."""
+
     rule_id: str
     rule_name: str
-    category: str
+    category: str  # exclusion | preference | inference | quality | interest | synergy | fallback
     score_delta: int
     explanation: str
     excluded: bool = False
@@ -58,10 +60,12 @@ class RuleEvaluation:
 
 @dataclass(frozen=True)
 class ProductionRule:
+    """Declarative representation of a single IF-THEN production rule."""
+
     rule_id: str
     name: str
     category: str
-    phase: int
+    phase: int  # 1 = Exclusion/Gate, 2 = Primary Matching, 3 = Chained Synergy
     priority: int
     weight_label: str
     if_clause: str
@@ -70,38 +74,53 @@ class ProductionRule:
     evaluate: Callable[[Dict[str, Any], Dict[str, Any], Dict[str, Any]], Optional[RuleEvaluation]]
 
 
-def _eval_r01_studied_exclusion(
+# ---------------------------------------------------------------------------
+# Rule Evaluation Functions
+# ---------------------------------------------------------------------------
+
+def _eval_r01_read_exclusion(
     book: Dict[str, Any], prefs: Dict[str, Any], wm: Dict[str, Any]
 ) -> Optional[RuleEvaluation]:
-    if book["id"] in wm["read_ids"]:
+    read_ids: Set[int] = wm["read_ids"]
+    if book["id"] in read_ids:
         return RuleEvaluation(
             rule_id="R01",
-            rule_name="Already Studied Exclusion",
+            rule_name="Reading History Exclusion",
             category="exclusion",
             score_delta=0,
-            explanation=f"Excluded '{book['title']}' because you already marked it as studied.",
+            explanation=f"Excluded '{book['title']}' because it is already marked as read.",
             excluded=True,
-            exclusion_reason="Already studied",
+            exclusion_reason="Already read",
         )
     return None
 
 
-def _eval_r05b_branch_gate(
+def _eval_r05b_language_gate(
     book: Dict[str, Any], prefs: Dict[str, Any], wm: Dict[str, Any]
 ) -> Optional[RuleEvaluation]:
-    branch = prefs.get("language", "Any")
-    strict = prefs.get("strict_language", True)
-    book_branch = book.get("branch") or book["language"]
-    if branch and branch != "Any" and strict:
-        if book_branch.lower() != branch.lower():
+    lang = prefs.get("language", "Any")
+    strict_lang = prefs.get("strict_language", True)
+    if lang and lang != "Any" and strict_lang:
+        if lang == "Other":
+            if book["language"] in {"English", "Hindi", "Kannada"}:
+                return RuleEvaluation(
+                    rule_id="R05b",
+                    rule_name="Language Filter Gate",
+                    category="exclusion",
+                    score_delta=0,
+                    explanation=f"Excluded because language '{book['language']}' is outside selected 'Other' languages.",
+                    excluded=True,
+                    exclusion_reason="Language mismatch",
+                )
+        elif book["language"].lower() != lang.lower():
             return RuleEvaluation(
                 rule_id="R05b",
-                rule_name="Branch Filter Gate",
+                rule_name="Language Filter Gate",
                 category="exclusion",
                 score_delta=0,
-                explanation=f"Excluded because book branch is {book_branch} (requested {branch}).",
+                explanation=f"Excluded because book language is {book['language']} (requested {lang}).",
                 excluded=True,
-                exclusion_reason="Branch mismatch",
+                exclusion_reason="Language mismatch",
             )
     return None
 
@@ -118,51 +137,51 @@ def _eval_r06_rating_threshold(
             rule_name="Minimum Rating Match",
             category="quality",
             score_delta=15,
-            explanation=f"Meets your minimum VTU rating ({book['rating']:.1f} ★ ≥ {min_rating:.1f} ★).",
+            explanation=f"Meets your minimum rating threshold ({book['rating']:.1f} ★ ≥ {min_rating:.1f} ★).",
         )
     return RuleEvaluation(
         rule_id="R06",
         rule_name="Minimum Rating Threshold",
         category="exclusion",
         score_delta=0,
-        explanation=f"Excluded because rating {book['rating']:.1f} ★ is below {min_rating:.1f} ★.",
+        explanation=f"Excluded because rating {book['rating']:.1f} ★ is below your minimum of {min_rating:.1f} ★.",
         excluded=True,
         exclusion_reason=f"Below minimum rating ({min_rating:.1f} ★)",
     )
 
 
-def _eval_r02_category_match(
+def _eval_r02_genre_match(
     book: Dict[str, Any], prefs: Dict[str, Any], wm: Dict[str, Any]
 ) -> Optional[RuleEvaluation]:
-    selected: Set[str] = wm["selected_genres"]
-    if selected and book["genre"] in selected:
+    selected_genres: Set[str] = wm["selected_genres"]
+    if selected_genres and book["genre"] in selected_genres:
         return RuleEvaluation(
             rule_id="R02",
-            rule_name="Subject Category Match",
+            rule_name="Preferred Genre Match",
             category="preference",
             score_delta=30,
-            explanation=f"Matches your VTU subject category: {book['genre']}.",
+            explanation=f"Matches your preferred genre: {book['genre']}.",
         )
     return None
 
 
-def _eval_r03_related_category(
+def _eval_r03_related_genre(
     book: Dict[str, Any], prefs: Dict[str, Any], wm: Dict[str, Any]
 ) -> Optional[RuleEvaluation]:
-    selected: Set[str] = wm["selected_genres"]
-    if not selected or book["genre"] in selected:
+    selected_genres: Set[str] = wm["selected_genres"]
+    if not selected_genres or book["genre"] in selected_genres:
         return None
     related_from = [
-        g for g in sorted(selected) if book["genre"] in GENRE_AFFINITY_MAP.get(g, [])
+        g for g in sorted(selected_genres) if book["genre"] in GENRE_AFFINITY_MAP.get(g, [])
     ]
     if related_from:
         sources = ", ".join(related_from[:2])
         return RuleEvaluation(
             rule_id="R03",
-            rule_name="Related Subject Affinity",
+            rule_name="Related Genre Affinity",
             category="inference",
             score_delta=12,
-            explanation=f"'{book['genre']}' closely supports your focus on {sources}.",
+            explanation=f"Genre '{book['genre']}' is closely related to your interest in {sources}.",
             metadata={"related_to": related_from},
         )
     return None
@@ -171,29 +190,39 @@ def _eval_r03_related_category(
 def _eval_r04_author_match(
     book: Dict[str, Any], prefs: Dict[str, Any], wm: Dict[str, Any]
 ) -> Optional[RuleEvaluation]:
-    if wm["selected_authors"] and book["author"] in wm["selected_authors"]:
+    selected_authors: Set[str] = wm["selected_authors"]
+    if selected_authors and book["author"] in selected_authors:
         return RuleEvaluation(
             rule_id="R04",
             rule_name="Preferred Author Match",
             category="preference",
             score_delta=25,
-            explanation=f"Written by your preferred VTU reference author: {book['author']}.",
+            explanation=f"Written by your preferred author: {book['author']}.",
         )
     return None
 
 
-def _eval_r05_branch_match(
+def _eval_r05_language_match(
     book: Dict[str, Any], prefs: Dict[str, Any], wm: Dict[str, Any]
 ) -> Optional[RuleEvaluation]:
-    branch = prefs.get("language", "Any")
-    book_branch = book.get("branch") or book["language"]
-    if branch and branch != "Any" and book_branch.lower() == branch.lower():
+    lang = prefs.get("language", "Any")
+    if not lang or lang == "Any":
+        return None
+    if lang == "Other" and book["language"] not in {"English", "Hindi", "Kannada"}:
         return RuleEvaluation(
             rule_id="R05",
-            rule_name="Branch Match",
+            rule_name="Language Preference Match",
             category="preference",
             score_delta=20,
-            explanation=f"Directly aligned to your VTU branch: {book_branch} (Sem {book.get('semester', '-')}).",
+            explanation=f"Matches your world-language preference ({book['language']}).",
+        )
+    if book["language"].lower() == lang.lower():
+        return RuleEvaluation(
+            rule_id="R05",
+            rule_name="Language Preference Match",
+            category="preference",
+            score_delta=20,
+            explanation=f"Matches your preferred language: {book['language']}.",
         )
     return None
 
@@ -205,22 +234,22 @@ def _eval_r07_high_rating_bonus(
     if rating >= 4.5:
         return RuleEvaluation(
             rule_id="R07",
-            rule_name="Top-Rated VTU Standard",
+            rule_name="Acclaimed Rating Bonus",
             category="quality",
             score_delta=10,
-            explanation=f"Top-rated VTU syllabus standard ({rating:.1f} ★ ≥ 4.5).",
+            explanation=f"Critically acclaimed book with an exceptional rating of {rating:.1f} ★ (≥ 4.5).",
         )
     return None
 
 
-def _eval_r08_topic_match(
+def _eval_r08_interest_match(
     book: Dict[str, Any], prefs: Dict[str, Any], wm: Dict[str, Any]
 ) -> Optional[RuleEvaluation]:
     selected_interests: List[str] = wm["selected_interests"]
     if not selected_interests:
         return None
     book_tags = {t.strip().lower() for t in (book.get("tags") or "").split(",") if t.strip()}
-    haystack = f"{book['title']} {book['description']} {book['genre']} {book.get('subject_code','')}".lower()
+    haystack = f"{book['title']} {book['description']} {book['genre']}".lower()
 
     matched: List[str] = []
     for interest in selected_interests:
@@ -233,13 +262,16 @@ def _eval_r08_topic_match(
 
     if not matched:
         return None
+
     capped = matched[:3]
+    points = 8 * len(capped)
+    joined = ", ".join(capped)
     return RuleEvaluation(
         rule_id="R08",
-        rule_name="Study Topic Alignment",
+        rule_name="Reading Interest Alignment",
         category="interest",
-        score_delta=8 * len(capped),
-        explanation=f"Covers your study focus: {', '.join(capped)}.",
+        score_delta=points,
+        explanation=f"Aligns with your reading interest{'s' if len(capped) > 1 else ''}: {joined}.",
         metadata={"matched_interests": matched},
     )
 
@@ -254,19 +286,19 @@ def _eval_r13_history_similarity(
     if same_author:
         return RuleEvaluation(
             rule_id="R13",
-            rule_name="Study History Affinity",
+            rule_name="Reading History Affinity",
             category="inference",
             score_delta=10,
-            explanation=f"Same author ({book['author']}) as '{same_author[0]['title']}' you studied.",
+            explanation=f"Same author ({book['author']}) as '{same_author[0]['title']}' in your reading history.",
         )
     same_genre = [rb for rb in read_books if rb["genre"] == book["genre"]]
     if same_genre:
         return RuleEvaluation(
             rule_id="R13",
-            rule_name="Study History Affinity",
+            rule_name="Reading History Affinity",
             category="inference",
             score_delta=5,
-            explanation=f"Continues '{book['genre']}' after '{same_genre[0]['title']}'.",
+            explanation=f"Shares genre '{book['genre']}' with '{same_genre[0]['title']}' from your reading history.",
         )
     return None
 
@@ -274,52 +306,58 @@ def _eval_r13_history_similarity(
 def _eval_r09_triple_synergy(
     book: Dict[str, Any], prefs: Dict[str, Any], wm: Dict[str, Any]
 ) -> Optional[RuleEvaluation]:
-    if {"R02", "R04", "R06"}.issubset(wm["fired_rule_ids"]):
+    fired: Set[str] = wm["fired_rule_ids"]
+    if {"R02", "R04", "R06"}.issubset(fired):
         return RuleEvaluation(
             rule_id="R09",
             rule_name="Multi-Preference Synergy",
             category="synergy",
             score_delta=15,
-            explanation="Perfect triple match: category, author, and minimum rating all satisfied.",
+            explanation="Perfect triple match: satisfies your preferred genre, author, and rating together.",
         )
     return None
 
 
-def _eval_r10_syllabus_synergy(
-    book: Dict[str, Any], prefs: Dict[str, Any], wm: Dict[str, Any]
-) -> Optional[RuleEvaluation]:
-    if {"R02", "R05", "R08"}.issubset(wm["fired_rule_ids"]):
-        return RuleEvaluation(
-            rule_id="R10",
-            rule_name="Complete Syllabus Match",
-            category="synergy",
-            score_delta=10,
-            explanation="Cohesive VTU match across subject category, branch, and study topic.",
-        )
-    return None
-
-
-def _eval_r11_fresh_reference(
+def _eval_r10_profile_synergy(
     book: Dict[str, Any], prefs: Dict[str, Any], wm: Dict[str, Any]
 ) -> Optional[RuleEvaluation]:
     fired: Set[str] = wm["fired_rule_ids"]
-    if (
-        float(book["rating"]) >= 4.3
-        and ("R02" in fired or "R03" in fired)
-        and book["author"] not in wm["read_authors"]
-        and book["author"] not in wm["selected_authors"]
-    ):
+    if {"R02", "R05", "R08"}.issubset(fired):
         return RuleEvaluation(
-            rule_id="R11",
-            rule_name="Recommended New Author",
-            category="quality",
-            score_delta=6,
-            explanation=f"High-rated VTU reference ({book['rating']:.1f} ★) by an unread author.",
+            rule_id="R10",
+            rule_name="Complete Profile Match",
+            category="synergy",
+            score_delta=10,
+            explanation="Cohesive match across your genre, language, and thematic reading interests.",
         )
     return None
 
 
-def _eval_r12_essential_pick(
+def _eval_r11_fresh_discovery(
+    book: Dict[str, Any], prefs: Dict[str, Any], wm: Dict[str, Any]
+) -> Optional[RuleEvaluation]:
+    fired: Set[str] = wm["fired_rule_ids"]
+    read_authors: Set[str] = wm["read_authors"]
+    selected_authors: Set[str] = wm["selected_authors"]
+    rating = float(book["rating"])
+    genre_relevant = "R02" in fired or "R03" in fired
+    if (
+        rating >= 4.3
+        and genre_relevant
+        and book["author"] not in read_authors
+        and book["author"] not in selected_authors
+    ):
+        return RuleEvaluation(
+            rule_id="R11",
+            rule_name="Fresh Author Discovery",
+            category="quality",
+            score_delta=6,
+            explanation=f"Highly rated discovery ({rating:.1f} ★) by an author new to your history.",
+        )
+    return None
+
+
+def _eval_r12_explorer_fallback(
     book: Dict[str, Any], prefs: Dict[str, Any], wm: Dict[str, Any]
 ) -> Optional[RuleEvaluation]:
     no_filters = (
@@ -327,41 +365,45 @@ def _eval_r12_essential_pick(
         and not wm["selected_authors"]
         and not wm["selected_interests"]
     )
-    if no_filters and float(book["rating"]) >= 4.5:
+    if no_filters and float(book["rating"]) >= 4.2:
         return RuleEvaluation(
             rule_id="R12",
-            rule_name="VTU Essential Pick",
+            rule_name="Editor's Explorer Pick",
             category="fallback",
             score_delta=5,
-            explanation="Essential top-rated VTU textbook highlighted for open browsing.",
+            explanation="Recommended as a standout editor's pick while browsing openly.",
         )
     return None
 
 
+# ---------------------------------------------------------------------------
+# Formal Knowledge Base (Ordered by phase, then descending priority)
+# ---------------------------------------------------------------------------
+
 PRODUCTION_RULES: List[ProductionRule] = [
     ProductionRule(
         rule_id="R01",
-        name="Already Studied Exclusion",
+        name="Reading History Exclusion",
         category="exclusion",
         phase=1,
         priority=1000,
         weight_label="EXCLUDE",
-        if_clause="book.id ∈ student.studied_books",
+        if_clause="book.id ∈ user.read_books",
         then_clause="EXCLUDE book from recommendations",
-        example="IF 'CLRS' is marked as studied THEN hide it from new picks.",
-        evaluate=_eval_r01_studied_exclusion,
+        example="IF 'The Hobbit' is marked as read THEN remove it from the result list.",
+        evaluate=_eval_r01_read_exclusion,
     ),
     ProductionRule(
         rule_id="R05b",
-        name="Branch Filter Gate",
+        name="Language Filter Gate",
         category="exclusion",
         phase=1,
         priority=950,
         weight_label="FILTER",
-        if_clause="student.branch ≠ 'Any' AND strict_mode = TRUE AND book.branch ≠ student.branch",
-        then_clause="EXCLUDE book outside selected branch",
-        example="IF branch is 'CSE' (strict mode) THEN show only CSE books.",
-        evaluate=_eval_r05b_branch_gate,
+        if_clause="user.language ≠ 'Any' AND user.strict_language = TRUE AND book.language ≠ user.language",
+        then_clause="EXCLUDE book from strict language results",
+        example="IF language is 'English' (strict mode) THEN keep only English books.",
+        evaluate=_eval_r05b_language_gate,
     ),
     ProductionRule(
         rule_id="R06",
@@ -370,22 +412,22 @@ PRODUCTION_RULES: List[ProductionRule] = [
         phase=1,
         priority=900,
         weight_label="+15 / FILTER",
-        if_clause="book.rating ≥ student.min_rating",
+        if_clause="book.rating ≥ user.min_rating",
         then_clause="ACCEPT book AND score += 15 (ELSE exclude)",
-        example="IF minimum rating is 4.0 THEN keep textbooks rated 4.0★ or higher.",
+        example="IF minimum rating is 4.0 THEN recommend books rated 4.0 or higher.",
         evaluate=_eval_r06_rating_threshold,
     ),
     ProductionRule(
         rule_id="R02",
-        name="Subject Category Match",
+        name="Preferred Genre Match",
         category="preference",
         phase=2,
         priority=800,
         weight_label="+30 pts",
-        if_clause="book.category ∈ student.preferred_categories",
-        then_clause="score += 30 AND log exact category match",
-        example="IF student picks 'Core CS & Algorithms' THEN boost CLRS & Horowitz.",
-        evaluate=_eval_r02_category_match,
+        if_clause="book.genre ∈ user.preferred_genres",
+        then_clause="score += 30 AND log exact genre match",
+        example="IF user selects 'Fantasy' THEN recommend Fantasy books with +30 points.",
+        evaluate=_eval_r02_genre_match,
     ),
     ProductionRule(
         rule_id="R04",
@@ -394,69 +436,69 @@ PRODUCTION_RULES: List[ProductionRule] = [
         phase=2,
         priority=780,
         weight_label="+25 pts",
-        if_clause="book.author ∈ student.preferred_authors",
+        if_clause="book.author ∈ user.preferred_authors",
         then_clause="score += 25 AND prioritize author",
-        example="IF student picks 'Abraham Silberschatz' THEN boost his OS & DBMS texts.",
+        example="IF user selects 'Agatha Christie' THEN boost her titles by +25 points.",
         evaluate=_eval_r04_author_match,
     ),
     ProductionRule(
         rule_id="R05",
-        name="Branch Match",
+        name="Language Preference Match",
         category="preference",
         phase=2,
         priority=760,
         weight_label="+20 pts",
-        if_clause="student.branch ≠ 'Any' AND book.branch = student.branch",
-        then_clause="score += 20 AND log branch match",
-        example="IF student selects 'AI & ML' THEN boost BAI/BCS AI & ML books.",
-        evaluate=_eval_r05_branch_match,
+        if_clause="user.language ≠ 'Any' AND book.language = user.language",
+        then_clause="score += 20 AND log language match",
+        example="IF user selects 'Kannada' THEN award +20 points to Kannada books.",
+        evaluate=_eval_r05_language_match,
     ),
     ProductionRule(
         rule_id="R08",
-        name="Study Topic Alignment",
+        name="Reading Interest Alignment",
         category="interest",
         phase=2,
         priority=720,
         weight_label="+8 pts / match",
-        if_clause="book.tags ∪ book.description matches student.study_topics",
-        then_clause="score += 8 × matched_topics (capped at +24)",
-        example="IF topic is 'SQL & Normalization' THEN boost Elmasri & Silberschatz.",
-        evaluate=_eval_r08_topic_match,
+        if_clause="book.tags ∪ book.description matches user.reading_interests",
+        then_clause="score += 8 × matched_interests (capped at +24)",
+        example="IF interest is 'Space Exploration' THEN boost matching sci-fi books.",
+        evaluate=_eval_r08_interest_match,
     ),
     ProductionRule(
         rule_id="R03",
-        name="Related Subject Affinity",
+        name="Related Genre Affinity",
         category="inference",
         phase=2,
         priority=700,
         weight_label="+12 pts",
-        if_clause="book.category ∉ preferred AND book.category ∈ AFFINITY(preferred)",
-        then_clause="score += 12 AND infer complementary subject",
-        example="IF student studies 'AI & ML' THEN suggest 'Engineering Mathematics'.",
-        evaluate=_eval_r03_related_category,
+        if_clause="book.genre ∉ user.preferred_genres AND book.genre ∈ AFFINITY(user.preferred_genres)",
+        then_clause="score += 12 AND infer adjacent taste",
+        example="IF user likes 'Fantasy' THEN infer affinity for 'Adventure' & 'Sci-Fi'.",
+        evaluate=_eval_r03_related_genre,
     ),
     ProductionRule(
         rule_id="R07",
-        name="Top-Rated VTU Standard",
+        name="Acclaimed Rating Bonus",
         category="quality",
         phase=2,
         priority=680,
         weight_label="+10 pts",
         if_clause="book.rating ≥ 4.5",
-        then_clause="score += 10 AND tag as standard syllabus reference",
-        example="IF rating ≥ 4.5 ★ THEN award +10 excellence bonus.",
+        then_clause="score += 10 AND tag as critically acclaimed",
+        example="IF a book has rating ≥ 4.5 ★ THEN add an excellence bonus of +10.",
         evaluate=_eval_r07_high_rating_bonus,
     ),
     ProductionRule(
         rule_id="R13",
-        name="Study History Affinity",
+        name="Reading History Affinity",
         category="inference",
         phase=2,
         priority=650,
         weight_label="+5 to +10 pts",
-        if_clause="book shares author (+10) or category (+5) with studied book",
-        then_clause="score += affinity_points AND link to prior subject",
-        example="IF student studied Silberschatz OS THEN boost Silberschatz DBMS.",
+        if_clause="book shares author (+10) or genre (+5) with a previously read book",
+        then_clause="score += affinity_points AND explain link to read book",
+        example="IF user read 'Dune' THEN boost other Sci-Fi titles by +5 points.",
         evaluate=_eval_r13_history_similarity,
     ),
     ProductionRule(
@@ -468,49 +510,50 @@ PRODUCTION_RULES: List[ProductionRule] = [
         weight_label="+15 pts",
         if_clause="FIRED(R02) AND FIRED(R04) AND FIRED(R06)",
         then_clause="score += 15 (chained triple-match bonus)",
-        example="IF category, author, AND min-rating fire THEN add +15 bonus.",
+        example="IF genre, author, AND min-rating rules all fire THEN award +15 synergy.",
         evaluate=_eval_r09_triple_synergy,
     ),
     ProductionRule(
         rule_id="R10",
-        name="Complete Syllabus Match",
+        name="Complete Profile Match",
         category="synergy",
         phase=3,
         priority=480,
         weight_label="+10 pts",
         if_clause="FIRED(R02) AND FIRED(R05) AND FIRED(R08)",
-        then_clause="score += 10 (chained syllabus-cohesion bonus)",
-        example="IF category, branch, AND study topic fire THEN add +10 bonus.",
-        evaluate=_eval_r10_syllabus_synergy,
+        then_clause="score += 10 (chained profile-cohesion bonus)",
+        example="IF genre, language, AND interest rules all fire THEN award +10 bonus.",
+        evaluate=_eval_r10_profile_synergy,
     ),
     ProductionRule(
         rule_id="R11",
-        name="Recommended New Author",
+        name="Fresh Author Discovery",
         category="quality",
         phase=3,
         priority=440,
         weight_label="+6 pts",
-        if_clause="book.rating ≥ 4.3 AND (FIRED(R02) OR FIRED(R03)) AND unread author",
-        then_clause="score += 6 AND highlight new reference author",
-        example="IF book is ≥4.3★ in a relevant subject by a new author THEN +6.",
-        evaluate=_eval_r11_fresh_reference,
+        if_clause="book.rating ≥ 4.3 AND (FIRED(R02) OR FIRED(R03)) AND book.author ∉ read_authors",
+        then_clause="score += 6 AND encourage discovering a new author",
+        example="IF book is ≥ 4.3 ★ in a relevant genre by a new author THEN add +6.",
+        evaluate=_eval_r11_fresh_discovery,
     ),
     ProductionRule(
         rule_id="R12",
-        name="VTU Essential Pick",
+        name="Editor's Explorer Pick",
         category="fallback",
         phase=3,
         priority=400,
         weight_label="+5 pts",
-        if_clause="no category, author, or topic selected AND book.rating ≥ 4.5",
-        then_clause="score += 5 (highlight essential VTU reference)",
-        example="IF exploring freely THEN highlight top-rated syllabus classics.",
-        evaluate=_eval_r12_essential_pick,
+        if_clause="no genre, author, or interest selected AND book.rating ≥ 4.2",
+        then_clause="score += 5 (broad discovery highlight)",
+        example="IF user submits empty preferences THEN highlight acclaimed books.",
+        evaluate=_eval_r12_explorer_fallback,
     ),
 ]
 
 
 def get_rule_catalog() -> List[Dict[str, Any]]:
+    """Return JSON-serializable metadata for displaying the rule base in the UI."""
     return [
         {
             "rule_id": r.rule_id,

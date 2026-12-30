@@ -7,50 +7,31 @@ from __future__ import annotations
 
 import os
 import random
-import uuid
-from datetime import date
-from pathlib import Path
 from typing import Any, Dict, List
 
 from flask import (
     Flask,
-    flash,
     jsonify,
     redirect,
     render_template,
     request,
-    send_from_directory,
     session,
     url_for,
 )
-from werkzeug.utils import secure_filename
 
-from agent import BookWiseAgent
 from database import (
-    VTU_BRANCHES,
-    VTU_RESOURCE_TYPES,
-    VTU_SCHEMES,
-    VTU_UPLOAD_DIR,
-    delete_vtu_resource,
     get_all_books,
     get_book_by_id,
     get_featured_books,
     get_metadata,
-    get_vtu_metadata,
-    get_vtu_resource_by_id,
-    get_vtu_resources,
     init_db,
-    insert_vtu_resource,
 )
 from inference_engine import InferenceEngine
 from recommendation import generate_recommendations, normalize_preferences
 from rules import GENRE_AFFINITY_MAP, PRODUCTION_RULES, get_rule_catalog
 
-ALLOWED_VTU_EXTENSIONS = {"pdf", "doc", "docx", "ppt", "pptx", "txt", "md"}
-
 app = Flask(__name__)
 app.secret_key = os.environ.get("BOOKWISE_SECRET_KEY", "bookwise-expert-system-local-2026")
-app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024  # 25 MB max upload
 
 # Automatically initialize and seed the SQLite database on first startup
 init_db()
@@ -99,15 +80,13 @@ def inject_globals() -> Dict[str, Any]:
 
 @app.route("/")
 def index():
-    """Homepage: VTU engineering book & notes landing page."""
+    """Homepage: editorial landing page with featured books and genre highlights."""
     meta = get_metadata()
-    vtu_meta = get_vtu_metadata()
     featured = get_featured_books(limit=8)
     sample_rules = get_rule_catalog()[:6]
     return render_template(
         "index.html",
         meta=meta,
-        vtu_meta=vtu_meta,
         featured_books=featured,
         sample_rules=sample_rules,
     )
@@ -416,260 +395,8 @@ def api_simulate():
 
 
 # ---------------------------------------------------------------------------
-# VTU Books & Notes Hub (Browse, Upload, Preview, Download, Delete)
-# ---------------------------------------------------------------------------
-
-def _allowed_vtu_file(filename: str) -> bool:
-    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_VTU_EXTENSIONS
-
-
-@app.route("/vtu")
-def vtu_hub():
-    """VTU Engineering Books, Lecture Notes, Lab Manuals & Question Papers hub."""
-    q = request.args.get("q", "").strip()
-    branch = request.args.get("branch", "All").strip()
-    scheme = request.args.get("scheme", "All").strip()
-    resource_type = request.args.get("type", "All").strip()
-    raw_sem = request.args.get("semester", "").strip()
-    try:
-        semester = int(raw_sem) if raw_sem and raw_sem != "All" else None
-    except ValueError:
-        semester = None
-
-    resources = get_vtu_resources(
-        q=q,
-        branch=branch,
-        semester=semester,
-        scheme=scheme,
-        resource_type=resource_type,
-    )
-    vtu_meta = get_vtu_metadata()
-
-    return render_template(
-        "vtu.html",
-        resources=resources,
-        vtu_meta=vtu_meta,
-        allowed_exts=sorted(ALLOWED_VTU_EXTENSIONS),
-        filters={
-            "q": q,
-            "branch": branch,
-            "semester": semester,
-            "scheme": scheme,
-            "type": resource_type,
-        },
-    )
-
-
-@app.route("/vtu/upload", methods=["POST"])
-def vtu_upload():
-    """Validate and save an uploaded VTU textbook, note, lab manual, or paper."""
-    file = request.files.get("file")
-    if not file or not file.filename or not file.filename.strip():
-        flash("Please choose a PDF, DOCX, PPTX, or TXT file to upload.", "error")
-        return redirect(url_for("vtu_hub"))
-
-    if not _allowed_vtu_file(file.filename):
-        flash(
-            f"Unsupported file type. Allowed formats: {', '.join(sorted(ALLOWED_VTU_EXTENSIONS)).upper()}.",
-            "error",
-        )
-        return redirect(url_for("vtu_hub"))
-
-    title = request.form.get("title", "").strip()
-    subject_code = request.form.get("subject_code", "").strip().upper()
-    subject_name = request.form.get("subject_name", "").strip()
-    branch = request.form.get("branch", "CSE").strip()
-    scheme = request.form.get("scheme", "2022 Scheme").strip()
-    resource_type = request.form.get("resource_type", "Notes").strip()
-    module_info = request.form.get("module_info", "Full Syllabus").strip() or "Full Syllabus"
-    author = request.form.get("author", "Student Upload").strip() or "Student Upload"
-    description = request.form.get("description", "").strip()
-
-    try:
-        semester = int(request.form.get("semester", "1"))
-    except ValueError:
-        semester = 1
-    semester = max(1, min(8, semester))
-
-    if not title or not subject_code or not subject_name:
-        flash("Title, Subject Code, and Subject Name are required.", "error")
-        return redirect(url_for("vtu_hub"))
-
-    if branch not in VTU_BRANCHES:
-        branch = "CSE"
-    if scheme not in VTU_SCHEMES:
-        scheme = "2022 Scheme"
-    if resource_type not in VTU_RESOURCE_TYPES:
-        resource_type = "Notes"
-
-    VTU_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    original_safe = secure_filename(file.filename) or "vtu_document.pdf"
-    ext = original_safe.rsplit(".", 1)[-1].lower()
-    disk_name = f"{uuid.uuid4().hex[:12]}_{original_safe}"
-    dest_path = VTU_UPLOAD_DIR / disk_name
-    file.save(dest_path)
-
-    size_kb = round(dest_path.stat().st_size / 1024.0, 1)
-    insert_vtu_resource(
-        {
-            "title": title[:160],
-            "subject_code": subject_code[:24],
-            "subject_name": subject_name[:140],
-            "branch": branch,
-            "semester": semester,
-            "scheme": scheme,
-            "resource_type": resource_type,
-            "module_info": module_info[:80],
-            "author": author[:100],
-            "description": description[:600]
-            or f"{resource_type} uploaded for {subject_code} — {subject_name} ({branch}, Sem {semester}).",
-            "file_name": disk_name,
-            "original_filename": original_safe,
-            "file_size_kb": size_kb,
-            "file_ext": ext,
-            "uploaded_at": date.today().isoformat(),
-            "is_sample": 0,
-        }
-    )
-
-    flash(f"Uploaded '{title}' ({subject_code}) successfully!", "success")
-    return redirect(url_for("vtu_hub"))
-
-
-@app.route("/vtu/download/<int:res_id>")
-def vtu_download(res_id: int):
-    """Serve a VTU book or note file safely for preview or download."""
-    resource = get_vtu_resource_by_id(res_id)
-    if not resource:
-        flash("That VTU resource was not found.", "error")
-        return redirect(url_for("vtu_hub"))
-
-    # Extra path traversal safety check
-    safe_name = os.path.basename(resource["file_name"])
-    target = VTU_UPLOAD_DIR / safe_name
-    if not target.exists():
-        flash("File is missing from storage.", "error")
-        return redirect(url_for("vtu_hub"))
-
-    as_download = request.args.get("download", "0") == "1" or resource["file_ext"] not in {
-        "pdf",
-        "txt",
-        "md",
-    }
-    return send_from_directory(
-        VTU_UPLOAD_DIR,
-        safe_name,
-        as_attachment=as_download,
-        download_name=resource["original_filename"],
-    )
-
-
-@app.route("/vtu/delete/<int:res_id>", methods=["POST"])
-def vtu_delete(res_id: int):
-    """Delete a VTU resource record and its stored file."""
-    removed = delete_vtu_resource(res_id)
-    if not removed:
-        flash("Resource not found.", "error")
-        return redirect(url_for("vtu_hub"))
-
-    safe_name = os.path.basename(removed["file_name"])
-    file_path = VTU_UPLOAD_DIR / safe_name
-    if file_path.exists():
-        try:
-            file_path.unlink()
-        except OSError:
-            pass
-
-    flash(f"Deleted '{removed['title']}'.", "success")
-    return redirect(url_for("vtu_hub"))
-
-
-@app.route("/api/vtu")
-def api_vtu():
-    q = request.args.get("q", "").strip()
-    branch = request.args.get("branch", "All").strip()
-    scheme = request.args.get("scheme", "All").strip()
-    resource_type = request.args.get("type", "All").strip()
-    raw_sem = request.args.get("semester", "").strip()
-    try:
-        semester = int(raw_sem) if raw_sem and raw_sem != "All" else None
-    except ValueError:
-        semester = None
-
-    items = get_vtu_resources(
-        q=q,
-        branch=branch,
-        semester=semester,
-        scheme=scheme,
-        resource_type=resource_type,
-    )
-    return jsonify({"count": len(items), "resources": items, "metadata": get_vtu_metadata()})
-
-
-# ---------------------------------------------------------------------------
-# Rule-Based AI Book Advisor Agent API Endpoints
-# ---------------------------------------------------------------------------
-
-@app.route("/api/agent", methods=["POST"])
-def api_agent():
-    """Run one turn of the local BookWise AI Advisor agent."""
-    payload = request.get_json(silent=True)
-    if not isinstance(payload, dict):
-        return jsonify({"error": "Invalid JSON object payload."}), 400
-
-    message = str(payload.get("message", "") or "").strip()
-    if len(message) > 500:
-        return jsonify({"error": "Message is too long (max 500 characters)."}), 400
-
-    current_prefs = _get_session_preferences()
-    last_book_ids = session.get("agent_last_book_ids", [])
-
-    agent = BookWiseAgent()
-    result = agent.handle_message(
-        message=message,
-        current_prefs=current_prefs,
-        last_book_ids=last_book_ids,
-    )
-
-    # Persist updated preferences & last recommended book IDs into session
-    if result["agent_trace"]["memory_updated"]:
-        session["user_preferences"] = result["preferences"]
-    session["agent_last_book_ids"] = result["last_book_ids"]
-
-    # Append lightweight conversation history (last 16 messages)
-    history = session.get("agent_history", [])
-    if message:
-        history.append({"role": "user", "text": message})
-    history.append(
-        {
-            "role": "agent",
-            "text": result["reply"],
-            "intent": result["agent_trace"]["intent"],
-            "tools_called": result["agent_trace"]["tools_called"],
-        }
-    )
-    session["agent_history"] = history[-16:]
-
-    return jsonify(result)
-
-
-@app.route("/api/agent/clear", methods=["POST"])
-def api_agent_clear():
-    """Clear the agent conversation transcript (keeps saved book prefs unless asked)."""
-    session.pop("agent_history", None)
-    session.pop("agent_last_book_ids", None)
-    return jsonify({"status": "cleared"})
-
-
-# ---------------------------------------------------------------------------
 # Error Handlers
 # ---------------------------------------------------------------------------
-
-@app.errorhandler(413)
-def file_too_large(_err):
-    flash("File exceeds the 25 MB upload limit. Please upload a smaller PDF or document.", "error")
-    return redirect(url_for("vtu_hub"))
-
 
 @app.errorhandler(404)
 def page_not_found(_err):
