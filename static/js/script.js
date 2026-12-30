@@ -681,10 +681,10 @@ function initAgentDrawer() {
 
     if (data.map_data && data.map_data.embed_url) {
       const m = data.map_data;
-      html += `<div class="agent-map-card" data-map-card>
+      html += `<div class="agent-map-card" data-map-card data-city="${escapeHtml(m.city)}" data-lat="${escapeHtml(m.lat)}" data-lon="${escapeHtml(m.lon)}" data-use-coords="false">
         <div class="agent-map-head">
-          <strong data-map-city>Map: ${escapeHtml(m.city)}</strong>
-          <button type="button" class="agent-gps-btn" data-use-gps>◎ Use My Location</button>
+          <strong data-map-city>Google Map: ${escapeHtml(m.city)} (${m.mode === "library" ? "Libraries" : "Bookstores"})</strong>
+          <button type="button" class="agent-gps-btn" data-use-gps>◎ My Location</button>
         </div>
         <iframe
           class="agent-map-frame"
@@ -692,23 +692,27 @@ function initAgentDrawer() {
           src="${escapeHtml(m.embed_url)}"
           loading="lazy"
           referrerpolicy="no-referrer-when-downgrade"
-          title="BookWise AI Agent Map — ${escapeHtml(m.city)}"
+          title="Google Maps inside BookWise AI Agent — ${escapeHtml(m.city)}"
         ></iframe>
         <div class="agent-map-actions">
-          <a href="${escapeHtml(m.maps_bookstore_url)}" data-map-bookstore target="_blank" rel="noopener noreferrer">Bookstores ↗</a>
-          <a href="${escapeHtml(m.maps_library_url)}" data-map-library target="_blank" rel="noopener noreferrer">Libraries ↗</a>
+          <button type="button" class="agent-map-tab ${m.mode !== "library" ? "active" : ""}" data-map-mode="bookstore">Bookstores</button>
+          <button type="button" class="agent-map-tab ${m.mode === "library" ? "active" : ""}" data-map-mode="library">Libraries</button>
         </div>
       </div>`;
     }
 
     if (data.locations && data.locations.length) {
       html += `<div class="agent-loc-grid">${data.locations
-        .map(
-          (loc) => `
-        <a class="agent-loc-card" href="${escapeHtml(loc.url)}" target="_blank" rel="noopener noreferrer">
-          <span class="agent-loc-cat">${escapeHtml(loc.category)}</span>
-          <strong>${escapeHtml(loc.label)} ↗</strong>
-        </a>`
+        .map((loc) =>
+          loc.map_mode
+            ? `<button type="button" class="agent-loc-card agent-loc-map-btn" data-inline-map-mode="${escapeHtml(loc.map_mode === "Libraries" ? "library" : "bookstore")}">
+                 <span class="agent-loc-cat">${escapeHtml(loc.category)}</span>
+                 <strong>${escapeHtml(loc.label)}</strong>
+               </button>`
+            : `<a class="agent-loc-card" href="${escapeHtml(loc.url)}" target="_blank" rel="noopener noreferrer">
+                 <span class="agent-loc-cat">${escapeHtml(loc.category)}</span>
+                 <strong>${escapeHtml(loc.label)} ↗</strong>
+               </a>`
         )
         .join("")}</div>`;
     }
@@ -856,15 +860,52 @@ function initAgentDrawer() {
   suggestionsEl?.addEventListener("click", handleChipClick);
   messagesEl.addEventListener("click", handleChipClick);
 
-  // Live GPS centering for the in-agent embedded map
+  // In-agent Google Maps switcher (Bookstores / Libraries / My Location — NEVER opens a new tab!)
+  function updateEmbeddedGoogleMap(card, mode) {
+    if (!card) return;
+    const frame = card.querySelector("[data-map-frame]");
+    const cityLabel = card.querySelector("[data-map-city]");
+    const placeWord = mode === "library" ? "public library" : "bookstore";
+    const modeLabel = mode === "library" ? "Libraries" : "Bookstores";
+    const useCoords = card.dataset.useCoords === "true";
+    const query = useCoords
+      ? `${placeWord} near ${card.dataset.lat},${card.dataset.lon}`
+      : `${placeWord} in ${card.dataset.city || "Bengaluru"}`;
+    if (frame) {
+      frame.src = `https://maps.google.com/maps?q=${encodeURIComponent(query)}&t=&z=13&ie=UTF8&iwloc=&output=embed`;
+    }
+    if (cityLabel) {
+      cityLabel.textContent = `Google Map: ${useCoords ? "Your Location" : card.dataset.city} (${modeLabel})`;
+    }
+    card.querySelectorAll("[data-map-mode]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.mapMode === mode);
+    });
+  }
+
   messagesEl.addEventListener("click", (e) => {
+    // Switch between Bookstores and Libraries right inside the map card
+    const modeBtn = e.target.closest("[data-map-mode]");
+    if (modeBtn) {
+      updateEmbeddedGoogleMap(modeBtn.closest("[data-map-card]"), modeBtn.dataset.mapMode);
+      return;
+    }
+
+    // Location grid "Show Bookstores / Show Libraries" buttons update the map in the same message
+    const inlineBtn = e.target.closest("[data-inline-map-mode]");
+    if (inlineBtn) {
+      const msgWrap = inlineBtn.closest(".agent-msg");
+      const card = msgWrap?.querySelector("[data-map-card]");
+      if (card) {
+        updateEmbeddedGoogleMap(card, inlineBtn.dataset.inlineMapMode);
+        card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+      return;
+    }
+
+    // Live GPS centering for the in-agent embedded Google Map
     const gpsBtn = e.target.closest("[data-use-gps]");
     if (!gpsBtn) return;
     const card = gpsBtn.closest("[data-map-card]");
-    const frame = card?.querySelector("[data-map-frame]");
-    const cityLabel = card?.querySelector("[data-map-city]");
-    const bsLink = card?.querySelector("[data-map-bookstore]");
-    const libLink = card?.querySelector("[data-map-library]");
     if (!navigator.geolocation) {
       gpsBtn.textContent = "GPS unavailable";
       return;
@@ -872,16 +913,12 @@ function initAgentDrawer() {
     gpsBtn.textContent = "Locating…";
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const lat = pos.coords.latitude;
-        const lon = pos.coords.longitude;
-        const d = 0.03;
-        const bbox = `${(lon - d).toFixed(4)},${(lat - d).toFixed(4)},${(lon + d).toFixed(4)},${(lat + d).toFixed(4)}`;
-        if (frame) {
-          frame.src = `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(bbox)}&layer=mapnik&marker=${lat.toFixed(4)},${lon.toFixed(4)}`;
-        }
-        if (cityLabel) cityLabel.textContent = "Map: Your Location";
-        if (bsLink) bsLink.href = `https://www.google.com/maps/search/bookstore/@${lat.toFixed(4)},${lon.toFixed(4)},14z`;
-        if (libLink) libLink.href = `https://www.google.com/maps/search/public+library/@${lat.toFixed(4)},${lon.toFixed(4)},14z`;
+        if (!card) return;
+        card.dataset.lat = pos.coords.latitude.toFixed(5);
+        card.dataset.lon = pos.coords.longitude.toFixed(5);
+        card.dataset.useCoords = "true";
+        const activeMode = card.querySelector("[data-map-mode].active")?.dataset.mapMode || "bookstore";
+        updateEmbeddedGoogleMap(card, activeMode);
         gpsBtn.textContent = "✓ Located";
       },
       () => {
@@ -1034,7 +1071,7 @@ function initBookReader() {
   markReadBtn?.addEventListener("click", () => toggleRead(false));
   finishBtn?.addEventListener("click", () => toggleRead(true));
 
-  // Copy direct external link fallback
+  // Copy direct external link fallback (if present)
   shell.querySelectorAll("[data-copy-url]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const url = btn.dataset.copyUrl;
@@ -1048,31 +1085,4 @@ function initBookReader() {
       }
     });
   });
-
-  // Nearby Bookstores & Libraries locator (persists city in localStorage)
-  const cityInput = document.getElementById("readerCityInput");
-  const mapsBookstore = document.getElementById("mapsBookstoreLink");
-  const mapsLibrary = document.getElementById("mapsLibraryLink");
-  const cityKey = "bookwise_user_city";
-
-  function updateMapLinks() {
-    const city = (cityInput?.value || "").trim();
-    const loc = city ? `in ${city}` : "near me";
-    if (mapsBookstore) {
-      mapsBookstore.href = `https://www.google.com/maps/search/${encodeURIComponent(`bookstore ${loc}`)}`;
-    }
-    if (mapsLibrary) {
-      mapsLibrary.href = `https://www.google.com/maps/search/${encodeURIComponent(`public library ${loc}`)}`;
-    }
-    try {
-      if (city) localStorage.setItem(cityKey, city);
-      else localStorage.removeItem(cityKey);
-    } catch {}
-  }
-
-  if (cityInput) {
-    try { cityInput.value = localStorage.getItem(cityKey) || ""; } catch {}
-    updateMapLinks();
-    cityInput.addEventListener("input", updateMapLinks);
-  }
 }

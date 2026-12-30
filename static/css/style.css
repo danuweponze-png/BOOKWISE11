@@ -2908,20 +2908,34 @@ h1, h2, h3, h4 {
 }
 
 .agent-map-actions {
-  display: flex;
-  justify-content: space-around;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
   padding: 7px 10px;
   background: var(--surface-soft);
   border-top: 1px solid var(--border);
 }
 
-.agent-map-actions a {
+.agent-map-tab {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--brand);
+  font-family: var(--font-sans);
   font-size: 0.74rem;
   font-weight: 700;
-  color: var(--brand);
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.16s;
 }
-.agent-map-actions a:hover { color: var(--accent); }
+.agent-map-tab:hover { border-color: var(--brand); background: var(--brand-soft); }
+.agent-map-tab.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+
+.agent-loc-map-btn {
+  text-align: left;
+  font-family: var(--font-sans);
+  cursor: pointer;
+}
 
 .rec-actions-row {
   display: flex;

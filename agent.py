@@ -490,40 +490,42 @@ class BookWiseAgent:
                     "url": f"https://www.worldcat.org/search?q={google_q}",
                 },
                 {
-                    "category": "Google Maps",
-                    "label": f"Bookstores {loc_phrase}",
-                    "url": f"https://www.google.com/maps/search/{quote_plus(f'bookstore {loc_phrase}')}",
+                    "category": "In-Agent Map",
+                    "label": f"Show Bookstores {loc_phrase}",
+                    "map_query": f"bookstore {loc_phrase}",
+                    "map_mode": "Bookstores",
                 },
                 {
-                    "category": "Google Maps",
-                    "label": f"Libraries {loc_phrase}",
-                    "url": f"https://www.google.com/maps/search/{quote_plus(f'public library {loc_phrase}')}",
+                    "category": "In-Agent Map",
+                    "label": f"Show Libraries {loc_phrase}",
+                    "map_query": f"public library {loc_phrase}",
+                    "map_mode": "Libraries",
                 },
             ]
         )
         return locations
 
     @staticmethod
-    def _build_map_data(city: str = "") -> Dict[str, Any]:
-        """Build an embedded OpenStreetMap payload rendered strictly inside the AI Agent."""
+    def _build_map_data(city: str = "", mode: str = "bookstore") -> Dict[str, Any]:
+        """Build an embedded Google Maps payload rendered strictly inside the AI Agent."""
         key = (city or "").strip().lower()
         display_city, lat, lon = CITY_COORDS.get(key, ("Bengaluru", 12.9716, 77.5946))
         if city and key not in CITY_COORDS:
             display_city = city.title()
-        delta = 0.045
-        bbox = f"{lon - delta:.4f},{lat - delta:.4f},{lon + delta:.4f},{lat + delta:.4f}"
-        embed_url = (
-            f"https://www.openstreetmap.org/export/embed.html"
-            f"?bbox={quote_plus(bbox)}&layer=mapnik&marker={lat:.4f},{lon:.4f}"
-        )
-        loc_phrase = f"in {display_city}" if city else "near me"
+
+        place_word = "public library" if "librar" in mode.lower() else "bookstore"
+        bookstore_q = f"bookstore in {display_city}"
+        library_q = f"public library in {display_city}"
+        active_q = f"{place_word} in {display_city}"
+
         return {
             "city": display_city,
             "lat": lat,
             "lon": lon,
-            "embed_url": embed_url,
-            "maps_bookstore_url": f"https://www.google.com/maps/search/{quote_plus(f'bookstore {loc_phrase}')}",
-            "maps_library_url": f"https://www.google.com/maps/search/{quote_plus(f'public library {loc_phrase}')}",
+            "mode": "library" if place_word == "public library" else "bookstore",
+            "embed_url": f"https://maps.google.com/maps?q={quote_plus(active_q)}&t=&z=13&ie=UTF8&iwloc=&output=embed",
+            "bookstore_embed_url": f"https://maps.google.com/maps?q={quote_plus(bookstore_q)}&t=&z=13&ie=UTF8&iwloc=&output=embed",
+            "library_embed_url": f"https://maps.google.com/maps?q={quote_plus(library_q)}&t=&z=13&ie=UTF8&iwloc=&output=embed",
         }
 
     def _tool_compare_books(
@@ -769,7 +771,8 @@ class BookWiseAgent:
                 if cand.lower() not in {"english", "hindi", "kannada", "spanish", "french", "japanese", "portuguese", "bookwise", "print", "agent", "the"}:
                     city = cand
 
-            map_data = self._build_map_data(city)
+            init_mode = "library" if re.search(r"\blibrar(y|ies)\b", low_text) else "bookstore"
+            map_data = self._build_map_data(city, mode=init_mode)
 
             if not target:
                 tools_called.append(f"tool_open_agent_map(city='{map_data['city']}')")
