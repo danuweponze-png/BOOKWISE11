@@ -56,6 +56,14 @@
           {{ book.language }} · {{ book.year or "Classic" }} · {{ book.pages or 280 }} pp.
         </p>
 
+        <div class="reader-quick-access">
+          <span class="toc-label">Direct Access</span>
+          <a href="{{ external_links[0].url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm btn-block">
+            {{ external_links[0].label }}
+          </a>
+          <small class="reader-access-note">{{ access_badge }}</small>
+        </div>
+
         <nav class="reader-toc" aria-label="Reader sections">
           <span class="toc-label">Sections</span>
           {% for ch in chapters %}
@@ -92,6 +100,14 @@
             </a>
             {% endfor %}
           </div>
+          <p class="reader-access-hint">
+            <strong>Status:</strong> {{ access_badge }}.
+            If a new tab is blocked by your browser, right-click the button and choose <em>Open link in new tab</em>, or
+            <button type="button" class="inline-copy-btn" data-copy-url="{{ external_links[0].url }}">copy the direct link</button>.
+          </p>
+          <p class="reader-access-hint reader-direct-url">
+            Direct URL: <a href="{{ external_links[0].url }}" target="_blank" rel="noopener noreferrer">{{ external_links[0].url }}</a>
+          </p>
           {% if is_public_domain %}
           <p class="reader-pd-note">
             ✦ Public-domain classic: full free text is typically available on Project Gutenberg &amp; Open Library.

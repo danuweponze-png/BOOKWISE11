@@ -5,8 +5,10 @@ Recommendation System powered by SQLite and a forward-chaining inference engine.
 
 from __future__ import annotations
 
+import json
 import os
 import random
+from pathlib import Path
 from typing import Any, Dict, List
 from urllib.parse import quote_plus
 
@@ -209,6 +211,70 @@ PUBLIC_DOMAIN_AUTHORS = {
 }
 
 
+# Pre-resolved direct Open Library work URLs (offline-safe, zero runtime latency)
+_OL_LINKS_PATH = Path(__file__).resolve().parent / "openlibrary_links.json"
+try:
+    OPENLIBRARY_LINKS: Dict[str, Dict[str, str]] = json.loads(
+        _OL_LINKS_PATH.read_text(encoding="utf-8")
+    )
+except (OSError, json.JSONDecodeError):
+    OPENLIBRARY_LINKS = {}
+
+
+def _build_external_links(book: Dict[str, Any], is_public_domain: bool) -> tuple[List[Dict[str, Any]], str]:
+    """Return direct, verified external reading/borrowing links and an access label."""
+    ol_info = OPENLIBRARY_LINKS.get(str(book["id"]), {})
+    ol_key = (ol_info.get("ol_key") or "").strip()
+    ol_access = (ol_info.get("ol_access") or "").strip()
+
+    if ol_key.startswith("/works/"):
+        ol_url = f"https://openlibrary.org{ol_key}"
+    else:
+        title_clean = book["title"].split(":")[0].strip()
+        author_last = book["author"].split("&")[0].strip().split()[-1]
+        ol_url = f"https://openlibrary.org/search?title={quote_plus(title_clean)}&author={quote_plus(author_last)}"
+
+    if ol_access == "public" or is_public_domain:
+        ol_label = "Read Free on Open Library ↗"
+        access_badge = "Free public-domain / open edition"
+    elif ol_access == "borrowable":
+        ol_label = "Borrow on Open Library ↗"
+        access_badge = "Available to borrow (free Open Library account)"
+    elif ol_access == "printdisabled":
+        ol_label = "Open Library Edition & Access ↗"
+        access_badge = "Edition info & accessible lending"
+    else:
+        ol_label = "Open Library Editions ↗"
+        access_badge = "Browse editions & library availability"
+
+    google_q = quote_plus(f"{book['title']} {book['author']}")
+    links: List[Dict[str, Any]] = [
+        {
+            "label": ol_label,
+            "url": ol_url,
+            "primary": not is_public_domain,
+            "kind": "openlibrary",
+        },
+        {
+            "label": "Preview on Google Books ↗",
+            "url": f"https://books.google.com/books?q={google_q}",
+            "primary": False,
+            "kind": "googlebooks",
+        },
+    ]
+    if is_public_domain:
+        links.insert(
+            0,
+            {
+                "label": "Free Full Text (Project Gutenberg) ↗",
+                "url": f"https://www.gutenberg.org/ebooks/search/?query={quote_plus(book['title'])}",
+                "primary": True,
+                "kind": "gutenberg",
+            },
+        )
+    return links, access_badge
+
+
 def _build_reader_chapters(book: Dict[str, Any]) -> List[Dict[str, str]]:
     """Build structured, distraction-free reader sections for a book."""
     tags = [t.strip() for t in (book.get("tags") or "").split(",") if t.strip()]
@@ -295,30 +361,7 @@ def read_book(book_id: int):
     }
     similar_out = generate_recommendations(all_books, next_prefs, sort_by="score", limit=3)
 
-    query = quote_plus(f"{book['title']} {book['author']}")
-    gutenberg_q = quote_plus(book["title"])
-
-    external_links = [
-        {
-            "label": "Borrow / Read on Open Library ↗",
-            "url": f"https://openlibrary.org/search?q={query}",
-            "primary": not is_public_domain,
-        },
-        {
-            "label": "Preview on Google Books ↗",
-            "url": f"https://books.google.com/books?q={query}",
-            "primary": False,
-        },
-    ]
-    if is_public_domain:
-        external_links.insert(
-            0,
-            {
-                "label": "Free Full Text (Project Gutenberg) ↗",
-                "url": f"https://www.gutenberg.org/ebooks/search/?query={gutenberg_q}",
-                "primary": True,
-            },
-        )
+    external_links, access_badge = _build_external_links(book, is_public_domain)
 
     return render_template(
         "read.html",
@@ -327,6 +370,7 @@ def read_book(book_id: int):
         is_read=is_read,
         is_public_domain=is_public_domain,
         external_links=external_links,
+        access_badge=access_badge,
         read_next=similar_out["recommendations"],
     )
 

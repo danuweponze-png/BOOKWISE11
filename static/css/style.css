@@ -3083,6 +3083,47 @@ h1, h2, h3, h4 {
 .reader-next-wrap { margin-top: 44px; }
 .reader-next-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 
+.reader-quick-access {
+  margin: 0 0 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.reader-access-note {
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  text-align: center;
+  line-height: 1.35;
+}
+
+.reader-access-hint {
+  margin: 8px 0 0;
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.reader-direct-url a {
+  color: var(--brand);
+  text-decoration: underline;
+  word-break: break-all;
+}
+
+.inline-copy-btn {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.inline-copy-btn:hover { color: var(--brand); }
+
 .reader-next-card {
   display: flex;
   gap: 14px;

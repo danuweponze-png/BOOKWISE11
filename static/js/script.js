@@ -947,4 +947,19 @@ function initBookReader() {
 
   markReadBtn?.addEventListener("click", () => toggleRead(false));
   finishBtn?.addEventListener("click", () => toggleRead(true));
+
+  // Copy direct external link fallback
+  shell.querySelectorAll("[data-copy-url]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const url = btn.dataset.copyUrl;
+      try {
+        await navigator.clipboard.writeText(url);
+        const orig = btn.textContent;
+        btn.textContent = "copied!";
+        setTimeout(() => (btn.textContent = orig), 1600);
+      } catch {
+        window.prompt("Copy this Open Library link:", url);
+      }
+    });
+  });
 }
