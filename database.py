@@ -17,18 +17,122 @@ from typing import Any, Dict, List, Optional
 BASE_DIR = Path(__file__).resolve().parent
 IMAGES_DIR = BASE_DIR / "static" / "images"
 
-# On read-only serverless platforms (e.g., Vercel), copy bundled SQLite DB to /tmp
+# On read-only serverless platforms (e.g., Vercel), copy bundled SQLite DB + starter PDFs to /tmp
 if os.environ.get("VERCEL"):
     _TMP_ROOT = Path("/tmp/bookwise")
     DB_DIR = _TMP_ROOT / "database"
     DB_PATH = DB_DIR / "books.db"
+    VTU_UPLOAD_DIR = _TMP_ROOT / "uploads" / "vtu"
     _BUNDLED_DB = BASE_DIR / "database" / "books.db"
+    _BUNDLED_UPLOADS = BASE_DIR / "uploads" / "vtu"
     if not DB_PATH.exists() and _BUNDLED_DB.exists():
         DB_DIR.mkdir(parents=True, exist_ok=True)
         shutil.copy2(_BUNDLED_DB, DB_PATH)
+    if _BUNDLED_UPLOADS.exists():
+        VTU_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+        for _src in _BUNDLED_UPLOADS.glob("*"):
+            _dst = VTU_UPLOAD_DIR / _src.name
+            if not _dst.exists() and _src.is_file():
+                shutil.copy2(_src, _dst)
 else:
     DB_DIR = BASE_DIR / "database"
     DB_PATH = DB_DIR / "books.db"
+    VTU_UPLOAD_DIR = BASE_DIR / "uploads" / "vtu"
+
+VTU_BRANCHES: List[str] = ["CSE", "ISE", "AI & ML", "ECE", "EEE", "ME", "CIVIL", "Basic Science"]
+VTU_SCHEMES: List[str] = ["2022 Scheme", "2021 Scheme", "2018 Scheme"]
+VTU_RESOURCE_TYPES: List[str] = ["Textbook", "Notes", "Question Paper", "Lab Manual", "Solved Answers"]
+
+SAMPLE_VTU_RESOURCES: List[Dict[str, Any]] = [
+    {"title": "Analysis & Design of Algorithms — Complete Notes", "subject_code": "BCS401", "subject_name": "Analysis & Design of Algorithms", "branch": "CSE", "semester": 4, "scheme": "2022 Scheme", "resource_type": "Notes", "module_info": "Modules 1–5", "author": "Dept. of CSE Faculty Notes", "description": "Module-wise notes covering asymptotic notation, divide & conquer, greedy algorithms, dynamic programming, backtracking, and NP-completeness."},
+    {"title": "Data Structures and Applications Textbook Summary", "subject_code": "BCS304", "subject_name": "Data Structures and Applications", "branch": "CSE", "semester": 3, "scheme": "2022 Scheme", "resource_type": "Textbook", "module_info": "Modules 1–5", "author": "Horowitz Reference Notes", "description": "Stacks, queues, linked lists, trees, graphs, hashing, and C implementations aligned to BCS304."},
+    {"title": "Database Management Systems — Module Notes", "subject_code": "BCS403", "subject_name": "Database Management Systems", "branch": "CSE", "semester": 4, "scheme": "2022 Scheme", "resource_type": "Notes", "module_info": "Modules 1–5", "author": "VTU Study Circle", "description": "ER diagrams, relational algebra, SQL queries, normalization (1NF–BCNF), concurrency control, and recovery protocols."},
+    {"title": "Operating Systems — Previous Solved Papers", "subject_code": "BCS303", "subject_name": "Operating Systems", "branch": "CSE", "semester": 3, "scheme": "2022 Scheme", "resource_type": "Solved Answers", "module_info": "2022–2025 Exams", "author": "Academic Exam Archive", "description": "Step-by-step solved questions on CPU scheduling, deadlocks, semaphores, paging, and disk scheduling."},
+    {"title": "Microcontrollers & Embedded Systems Lab Manual", "subject_code": "BCS402", "subject_name": "Microcontrollers", "branch": "CSE", "semester": 4, "scheme": "2022 Scheme", "resource_type": "Lab Manual", "module_info": "Experiments 1–10", "author": "Embedded Systems Lab", "description": "ARM assembly & embedded C lab programs with algorithms, pin diagrams, outputs, and viva questions."},
+    {"title": "Computer Networks — Exam Preparation Notes", "subject_code": "BCS502", "subject_name": "Computer Networks", "branch": "CSE", "semester": 5, "scheme": "2022 Scheme", "resource_type": "Notes", "module_info": "Modules 1–5", "author": "CSE & ISE Study Notes", "description": "OSI vs TCP/IP, framing, sliding window, IPv4 subnetting, OSPF/BGP routing, congestion control, and DNS/HTTP."},
+    {"title": "Artificial Intelligence — Expert Systems & Search", "subject_code": "BCS515B", "subject_name": "Artificial Intelligence", "branch": "AI & ML", "semester": 5, "scheme": "2022 Scheme", "resource_type": "Textbook", "module_info": "Modules 1–5", "author": "AI & ML Dept. Reference", "description": "BFS, A* search, first-order logic, production-rule expert systems, forward/backward chaining, and planning."},
+    {"title": "Software Engineering & Project Management", "subject_code": "BCS501", "subject_name": "Software Engineering & Project Management", "branch": "ISE", "semester": 5, "scheme": "2022 Scheme", "resource_type": "Notes", "module_info": "Modules 1–5", "author": "ISE Faculty Archive", "description": "SDLC models, Agile/Scrum, SRS docs, UML design, testing strategies, COCOMO estimation, and risk management."},
+    {"title": "Theory of Computation — Model Question Paper", "subject_code": "BCS503", "subject_name": "Theory of Computation", "branch": "CSE", "semester": 5, "scheme": "2022 Scheme", "resource_type": "Question Paper", "module_info": "Full Syllabus", "author": "VTU Model Paper Set", "description": "Practice paper covering DFA/NFA, regular expressions, CFG, PDA, Turing machines, and decidability."},
+    {"title": "Mathematics-I for CSE Stream — Formula Handbook", "subject_code": "BMATS101", "subject_name": "Mathematics-I for CSE Stream", "branch": "Basic Science", "semester": 1, "scheme": "2022 Scheme", "resource_type": "Notes", "module_info": "Modules 1–5", "author": "First-Year Science Cell", "description": "Quick-revision handbook for polar curves, partial differentiation, ODEs, linear algebra, eigenvalues, and modular arithmetic."},
+    {"title": "Digital Signal Processing — Reference Notes", "subject_code": "BEC502", "subject_name": "Digital Signal Processing", "branch": "ECE", "semester": 5, "scheme": "2022 Scheme", "resource_type": "Notes", "module_info": "Modules 1–4", "author": "Dept. of ECE Notes", "description": "DFT properties, FFT butterfly structures, IIR Butterworth/Chebyshev filters, FIR window design, and solved numericals."},
+    {"title": "Data Visualization & Python Lab Guide", "subject_code": "BAI402", "subject_name": "Data Visualization with Python", "branch": "AI & ML", "semester": 4, "scheme": "2022 Scheme", "resource_type": "Lab Manual", "module_info": "All Lab Exercises", "author": "AI & ML Lab Team", "description": "Hands-on Matplotlib, Seaborn, Plotly, and Pandas visualization workflows for VTU practical assessments."},
+]
+
+
+def _pdf_escape(text: str) -> str:
+    ascii_text = text.encode("ascii", "replace").decode("ascii")
+    return ascii_text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+
+def _wrap_pdf_lines(text: str, width: int = 74) -> List[str]:
+    words = text.split()
+    lines, cur = [], ""
+    for w in words:
+        cand = f"{cur} {w}".strip()
+        if len(cand) <= width or not cur:
+            cur = cand
+        else:
+            lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def generate_sample_vtu_pdf(resource: Dict[str, Any], filename: str) -> float:
+    """Generate a valid previewable starter PDF using pure Python."""
+    VTU_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    lines: List[tuple[str, int, str]] = [
+        ("F2", 18, "BookWise  |  VTU Resource Hub"),
+        ("F1", 10, "Extra Feature - Starter Study Reference PDF"),
+        ("F1", 10, "-" * 78),
+        ("F2", 14, resource["title"]),
+        ("F1", 11, f"Subject Code : {resource['subject_code']}"),
+        ("F1", 11, f"Subject Name : {resource['subject_name']}"),
+        ("F1", 11, f"Branch / Sem : {resource['branch']}  |  Semester {resource['semester']}  |  {resource['scheme']}"),
+        ("F1", 11, f"Resource Type: {resource['resource_type']}  |  Coverage: {resource['module_info']}"),
+        ("F1", 11, f"Author/Source: {resource['author']}"),
+        ("F1", 10, "-" * 78),
+        ("F2", 12, "Overview & Key Topics"),
+    ]
+    for wl in _wrap_pdf_lines(resource["description"]):
+        lines.append(("F1", 11, wl))
+    lines.extend([
+        ("F1", 10, ""),
+        ("F2", 12, "Study Checklist"),
+        ("F1", 10, "1. Review definitions, formulas, and diagrams module by module."),
+        ("F1", 10, "2. Solve previous exam numericals and lab viva questions."),
+        ("F1", 10, "3. Upload your complete PDF/DOCX/PPTX notes in BookWise (/vtu)."),
+    ])
+    ops = ["BT"]
+    y = 758
+    for fkey, fsz, ltxt in lines:
+        ops.extend([f"/{fkey} {fsz} Tf", f"1 0 0 1 54 {y} Tm", f"({_pdf_escape(ltxt)}) Tj"])
+        y -= int(fsz * 1.65)
+        if y < 60:
+            break
+    ops.append("ET")
+    stream = "\n".join(ops).encode("ascii")
+    objs = [
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>\nendobj\n",
+        b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+        b"5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n",
+        f"6 0 obj\n<< /Length {len(stream)} >>\nstream\n".encode("ascii") + stream + b"\nendstream\nendobj\n",
+    ]
+    buf = bytearray(b"%PDF-1.4\n")
+    offs = [0]
+    for o in objs:
+        offs.append(len(buf))
+        buf.extend(o)
+    xp = len(buf)
+    buf.extend(f"xref\n0 {len(objs)+1}\n0000000000 65535 f \n".encode("ascii"))
+    for off in offs[1:]:
+        buf.extend(f"{off:010d} 00000 n \n".encode("ascii"))
+    buf.extend(f"trailer\n<< /Size {len(objs)+1} /Root 1 0 R >>\nstartxref\n{xp}\n%%EOF\n".encode("ascii"))
+    (VTU_UPLOAD_DIR / filename).write_bytes(bytes(buf))
+    return round(len(buf) / 1024.0, 1)
 
 GENRES: List[str] = [
     "Fiction",
@@ -1205,6 +1309,65 @@ def init_db(force_reseed: bool = False) -> None:
                 if not (IMAGES_DIR / fname).exists():
                     generate_cover_svg(b, fname)
 
+        # VTU Resource Hub table (extra feature; leaves main 80-book catalog untouched)
+        VTU_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS vtu_resources (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                subject_code TEXT NOT NULL,
+                subject_name TEXT NOT NULL,
+                branch TEXT NOT NULL,
+                semester INTEGER NOT NULL,
+                scheme TEXT NOT NULL,
+                resource_type TEXT NOT NULL,
+                module_info TEXT DEFAULT 'Full Syllabus',
+                author TEXT DEFAULT 'Faculty Notes',
+                description TEXT DEFAULT '',
+                file_name TEXT NOT NULL,
+                original_filename TEXT NOT NULL,
+                file_size_kb REAL DEFAULT 0.0,
+                file_ext TEXT DEFAULT 'pdf',
+                uploaded_at TEXT NOT NULL,
+                is_sample INTEGER DEFAULT 0
+            )
+            """
+        )
+        vtu_count = conn.execute("SELECT COUNT(*) FROM vtu_resources").fetchone()[0]
+        if force_reseed or vtu_count == 0:
+            if force_reseed:
+                conn.execute("DELETE FROM vtu_resources")
+                conn.execute("DELETE FROM sqlite_sequence WHERE name='vtu_resources'")
+            vtu_rows = []
+            for idx, res in enumerate(SAMPLE_VTU_RESOURCES, start=1):
+                safe_code = res["subject_code"].lower().replace(" ", "_")
+                disk_name = f"sample_{idx:02d}_{safe_code}.pdf"
+                size_kb = generate_sample_vtu_pdf(res, disk_name)
+                vtu_rows.append((
+                    res["title"], res["subject_code"], res["subject_name"], res["branch"],
+                    int(res["semester"]), res["scheme"], res["resource_type"], res["module_info"],
+                    res["author"], res["description"], disk_name,
+                    f"{res['subject_code']}_{res['resource_type'].replace(' ', '_')}.pdf",
+                    size_kb, "pdf", "2026-12-31", 1,
+                ))
+            conn.executemany(
+                """
+                INSERT INTO vtu_resources (
+                    title, subject_code, subject_name, branch, semester, scheme,
+                    resource_type, module_info, author, description, file_name,
+                    original_filename, file_size_kb, file_ext, uploaded_at, is_sample
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                vtu_rows,
+            )
+            conn.commit()
+        else:
+            for row in conn.execute("SELECT * FROM vtu_resources WHERE is_sample = 1").fetchall():
+                rdict = dict(row)
+                if not (VTU_UPLOAD_DIR / rdict["file_name"]).exists():
+                    generate_sample_vtu_pdf(rdict, rdict["file_name"])
+
 
 def get_all_books() -> List[Dict[str, Any]]:
     """Return every book in the database as a list of plain dicts."""
@@ -1278,6 +1441,96 @@ def get_featured_books(limit: int = 8) -> List[Dict[str, Any]]:
         if len(featured) == limit:
             break
     return featured
+
+
+def get_vtu_resources(
+    *, q: str = "", branch: str = "", semester: int | None = None,
+    scheme: str = "", resource_type: str = "",
+) -> List[Dict[str, Any]]:
+    clauses: List[str] = []
+    params: List[Any] = []
+    if branch and branch != "All":
+        clauses.append("branch = ?"); params.append(branch)
+    if semester is not None and 1 <= semester <= 8:
+        clauses.append("semester = ?"); params.append(int(semester))
+    if scheme and scheme != "All":
+        clauses.append("scheme = ?"); params.append(scheme)
+    if resource_type and resource_type != "All":
+        clauses.append("resource_type = ?"); params.append(resource_type)
+    if q and q.strip():
+        like = f"%{q.strip().lower()}%"
+        clauses.append(
+            "(LOWER(title) LIKE ? OR LOWER(subject_code) LIKE ? OR LOWER(subject_name) LIKE ? "
+            "OR LOWER(author) LIKE ? OR LOWER(description) LIKE ? OR LOWER(module_info) LIKE ?)"
+        )
+        params.extend([like] * 6)
+    sql = "SELECT * FROM vtu_resources" + (" WHERE " + " AND ".join(clauses) if clauses else "") + " ORDER BY is_sample ASC, id DESC"
+    with get_connection() as conn:
+        return [dict(r) for r in conn.execute(sql, params).fetchall()]
+
+
+def get_vtu_resource_by_id(resource_id: int) -> Optional[Dict[str, Any]]:
+    with get_connection() as conn:
+        row = conn.execute("SELECT * FROM vtu_resources WHERE id = ?", (resource_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def insert_vtu_resource(data: Dict[str, Any]) -> int:
+    with get_connection() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO vtu_resources (
+                title, subject_code, subject_name, branch, semester, scheme,
+                resource_type, module_info, author, description, file_name,
+                original_filename, file_size_kb, file_ext, uploaded_at, is_sample
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                data["title"], data["subject_code"], data["subject_name"], data["branch"],
+                int(data["semester"]), data["scheme"], data["resource_type"],
+                data.get("module_info", "Full Syllabus") or "Full Syllabus",
+                data.get("author", "Student Upload") or "Student Upload",
+                data.get("description", ""), data["file_name"], data["original_filename"],
+                float(data.get("file_size_kb", 0.0)), data.get("file_ext", "pdf"),
+                data["uploaded_at"], int(data.get("is_sample", 0)),
+            ),
+        )
+        conn.commit()
+        return int(cur.lastrowid)
+
+
+def delete_vtu_resource(resource_id: int) -> Optional[Dict[str, Any]]:
+    existing = get_vtu_resource_by_id(resource_id)
+    if not existing:
+        return None
+    with get_connection() as conn:
+        conn.execute("DELETE FROM vtu_resources WHERE id = ?", (resource_id,))
+        conn.commit()
+    return existing
+
+
+def get_vtu_metadata() -> Dict[str, Any]:
+    rows = get_vtu_resources()
+    branch_counts: Dict[str, int] = {}
+    type_counts: Dict[str, int] = {}
+    sem_counts: Dict[int, int] = {}
+    for r in rows:
+        branch_counts[r["branch"]] = branch_counts.get(r["branch"], 0) + 1
+        type_counts[r["resource_type"]] = type_counts.get(r["resource_type"], 0) + 1
+        sem_counts[r["semester"]] = sem_counts.get(r["semester"], 0) + 1
+    return {
+        "total_resources": len(rows),
+        "branches": VTU_BRANCHES,
+        "schemes": VTU_SCHEMES,
+        "resource_types": VTU_RESOURCE_TYPES,
+        "branch_counts": branch_counts,
+        "type_counts": type_counts,
+        "sem_counts": sem_counts,
+        "active_branches": len(branch_counts),
+        "notes_count": type_counts.get("Notes", 0),
+        "textbooks_count": type_counts.get("Textbook", 0),
+        "uploads_count": sum(1 for r in rows if not r.get("is_sample")),
+    }
 
 
 if __name__ == "__main__":

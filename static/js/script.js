@@ -20,6 +20,8 @@ document.addEventListener("DOMContentLoaded", () => {
   initRuleSimulator();
   initAgentDrawer();
   initBookReader();
+  initVtuHub();
+  initFlashDismiss();
 });
 
 function escapeHtml(str) {
@@ -717,6 +719,25 @@ function initAgentDrawer() {
         .join("")}</div>`;
     }
 
+    if (data.vtu_items && data.vtu_items.length) {
+      html += `<div class="agent-book-list">${data.vtu_items
+        .map(
+          (v) => `
+        <div class="agent-vtu-card">
+          <div class="agent-vtu-meta">
+            <span class="vtu-code-pill">${escapeHtml(v.subject_code)}</span>
+            <span>${escapeHtml(v.branch)} · Sem ${escapeHtml(v.semester)} · ${escapeHtml(v.resource_type)}</span>
+          </div>
+          <strong>${escapeHtml(v.title)}</strong>
+          <div class="agent-vtu-links">
+            <a href="${escapeHtml(v.preview_url)}" target="_blank" rel="noopener">Preview</a>
+            <a href="${escapeHtml(v.download_url)}">Download (${escapeHtml(v.file_ext)}, ${escapeHtml(v.file_size_kb)} KB)</a>
+          </div>
+        </div>`
+        )
+        .join("")}</div>`;
+    }
+
     if (data.comparison) {
       const { a, b } = data.comparison;
       html += `<div class="agent-comp-grid">
@@ -1083,6 +1104,55 @@ function initBookReader() {
       } catch {
         window.prompt("Copy this Open Library link:", url);
       }
+    });
+  });
+}
+
+/* ---------- Flash Toast Dismiss ---------- */
+function initFlashDismiss() {
+  document.querySelectorAll(".flash-close").forEach((btn) => {
+    btn.addEventListener("click", () => btn.closest(".flash-toast")?.remove());
+  });
+}
+
+/* ---------- VTU Resource Hub Upload Modal & Dropzone ---------- */
+function initVtuHub() {
+  const openBtn = document.getElementById("openUploadModalBtn");
+  const modal = document.getElementById("vtuUploadModal");
+  const dropzone = document.getElementById("vtuDropzone");
+  const fileInput = document.getElementById("vtuFileInput");
+  const dzTitle = document.getElementById("dropzoneTitle");
+  const dzSub = document.getElementById("dropzoneSub");
+
+  if (openBtn && modal) openBtn.addEventListener("click", () => openModal("vtuUploadModal"));
+  document.querySelectorAll("[data-trigger-upload]").forEach((b) => {
+    b.addEventListener("click", () => openModal("vtuUploadModal"));
+  });
+
+  if (dropzone && fileInput) {
+    function showFile(file) {
+      if (!file) return;
+      if (dzTitle) dzTitle.textContent = `Selected: ${file.name}`;
+      if (dzSub) dzSub.textContent = `${(file.size / 1024).toFixed(1)} KB · ready to upload`;
+      const titleInput = document.getElementById("vtuTitle");
+      if (titleInput && !titleInput.value.trim()) {
+        titleInput.value = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
+      }
+    }
+    fileInput.addEventListener("change", () => showFile(fileInput.files[0]));
+    ["dragenter", "dragover"].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add("dragover"); }));
+    ["dragleave", "drop"].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove("dragover"); }));
+    dropzone.addEventListener("drop", (e) => {
+      if (e.dataTransfer?.files?.length) {
+        fileInput.files = e.dataTransfer.files;
+        showFile(e.dataTransfer.files[0]);
+      }
+    });
+  }
+
+  document.querySelectorAll("[data-confirm-delete]").forEach((form) => {
+    form.addEventListener("submit", (e) => {
+      if (!window.confirm(`Delete "${form.dataset.confirmDelete}" from the VTU Hub?`)) e.preventDefault();
     });
   });
 }

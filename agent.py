@@ -18,9 +18,9 @@ import random
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlencode
 
-from database import get_all_books, get_metadata
+from database import get_all_books, get_metadata, get_vtu_metadata, get_vtu_resources
 from inference_engine import InferenceEngine
 from recommendation import generate_recommendations, normalize_preferences
 from rules import get_rule_catalog
@@ -319,6 +319,13 @@ class BookWiseAgent:
             entities["matched_books"]
         ) >= 2:
             return "compare"
+
+        if (
+            re.search(r"\b(vtu|lab manual|lab manuals|question paper|question papers|solved paper|subject code|upload notes)\b", low)
+            or re.search(r"\b(bcs|bai|bec|bee|bme|bcv|bmats)\d{3}[a-z]?\b", low)
+            or (re.search(r"\bsem(?:ester)?\s*[1-8]\b", low) and re.search(r"\b(note|notes|pdf|manual|paper|cse|ise|ece|aiml)\b", low))
+        ):
+            return "vtu"
 
         if re.search(
             r"\b(where to (buy|get|find|borrow|read)|where is|where can i|available|location|locations|bookstore|bookstores|library|libraries|buy|maps?)\b",
@@ -747,6 +754,73 @@ class BookWiseAgent:
                 quick_actions=[f"I've read {book_a['title']}", f"Books like {book_b['title']}", "Reset preferences"],
             )
 
+        if intent == "vtu":
+            low = text.lower()
+            vtu_meta = get_vtu_metadata()
+            branch = ""
+            for k, val in {
+                "cse": "CSE", "ise": "ISE", "ai & ml": "AI & ML", "ai/ml": "AI & ML",
+                "aiml": "AI & ML", "ece": "ECE", "eee": "EEE", "me": "ME", "civil": "CIVIL",
+            }.items():
+                if re.search(rf"(?<![a-z]){re.escape(k)}(?![a-z])", low):
+                    branch = val
+                    break
+            sem_m = re.search(r"\bsem(?:ester)?\s*([1-8])\b", low)
+            sem = int(sem_m.group(1)) if sem_m else None
+            rtype = ""
+            if "textbook" in low:
+                rtype = "Textbook"
+            elif "lab" in low:
+                rtype = "Lab Manual"
+            elif "question paper" in low:
+                rtype = "Question Paper"
+            elif "solved" in low:
+                rtype = "Solved Answers"
+            elif "note" in low:
+                rtype = "Notes"
+            code_m = re.search(r"\b((?:bcs|bai|bec|bee|bme|bcv|bmats)\d{3}[a-z]?)\b", low)
+            q_term = code_m.group(1).upper() if code_m else ""
+            if not q_term:
+                for alias, code in {
+                    "ada": "BCS401", "dbms": "BCS403", "os": "BCS303", "cn": "BCS502",
+                    "dsa": "BCS304", "se": "BCS501", "toc": "BCS503", "dsp": "BEC502",
+                    "maths": "BMATS101", "python": "BAI402",
+                }.items():
+                    if re.search(rf"(?<![a-z]){re.escape(alias)}(?![a-z])", low):
+                        q_term = code
+                        break
+            items = get_vtu_resources(q=q_term, branch=branch or "All", semester=sem, resource_type=rtype or "All")
+            if not items and q_term:
+                items = get_vtu_resources(q=q_term)
+            tools_called.append(f"tool_query_vtu(branch={branch or 'All'}, sem={sem or 'All'}, q={q_term or '-'})")
+            params = {}
+            if branch: params["branch"] = branch
+            if sem: params["semester"] = sem
+            if rtype: params["type"] = rtype
+            if q_term: params["q"] = q_term
+            vtu_items = [
+                {
+                    "id": it["id"], "title": it["title"], "subject_code": it["subject_code"],
+                    "branch": it["branch"], "semester": it["semester"], "resource_type": it["resource_type"],
+                    "file_ext": it["file_ext"].upper(), "file_size_kb": it["file_size_kb"],
+                    "download_url": f"/vtu/download/{it['id']}?download=1",
+                    "preview_url": f"/vtu/download/{it['id']}",
+                }
+                for it in items[:5]
+            ]
+            return self._build_reply(
+                reply=f"Found **{len(items)}** resource(s) in the **VTU Resource Hub** ({vtu_meta['total_resources']} total). Preview, download, or upload more PDF/DOCX/PPTX notes at `/vtu`!",
+                intent=intent,
+                entities=entities,
+                tools_called=tools_called,
+                prefs=prefs,
+                memory_updated=False,
+                last_book_ids=last_ids,
+                vtu_items=vtu_items,
+                cta={"label": "Open VTU Resource Hub", "href": "/vtu" + (f"?{urlencode(params)}" if params else "")},
+                quick_actions=["CSE sem 4 VTU notes", "Find BCS401 notes", "English fantasy above 4.0"],
+            )
+
         if intent == "where_available":
             target = (
                 entities["matched_books"][0]
@@ -1079,6 +1153,7 @@ class BookWiseAgent:
         memory_updated: bool,
         last_book_ids: List[int],
         books: Optional[List[Dict[str, Any]]] = None,
+        vtu_items: Optional[List[Dict[str, Any]]] = None,
         locations: Optional[List[Dict[str, str]]] = None,
         map_data: Optional[Dict[str, Any]] = None,
         comparison: Optional[Dict[str, Any]] = None,
@@ -1107,6 +1182,7 @@ class BookWiseAgent:
         return {
             "reply": reply,
             "books": books or [],
+            "vtu_items": vtu_items or [],
             "locations": locations or [],
             "map_data": map_data,
             "comparison": comparison,
